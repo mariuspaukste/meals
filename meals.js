@@ -28,6 +28,7 @@ const MEALS = [
     ] } },
 ];
 
+// time is only the stack an idea starts in. Any idea can go in any stack.
 const IDEAS = [
   { time: 'morning', meals: ['porridge', 'eggs'] },
 ];

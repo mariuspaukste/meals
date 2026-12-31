@@ -33,4 +33,8 @@ for (const shape of SHAPES) {
 assert(!/NaN|undefined/.test(drawDish(look)));
 assert.strictEqual(drawDish(look), drawDish(look));
 
+// The AI sometimes puts the base on top of itself
+const twice = cleanLook({ ...look, items: [{ name: 'Гречка', shape: 'grain', color: '#8a5a34', show: true }] }, ['Гречка']);
+assert.strictEqual(twice.items[0].show, false, 'grain on grain is not drawn twice');
+
 console.log('All checks passed');

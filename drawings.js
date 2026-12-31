@@ -98,6 +98,7 @@ const oneOf = (value, list) => (list.includes(value) ? value : list[0]);
 // Keeps only what drawDish knows, with exactly one item for each component.
 function cleanLook(look, names) {
   const given = Array.isArray(look?.items) ? look.items : [];
+  const isBase = shape => shape === 'grain' && look?.base?.kind === 'grains';
   const items = names.map(name => {
     const item = given.find(one => String(one?.name).toLowerCase() === name.toLowerCase());
     if (!item) return { name, ...PLAIN };
@@ -105,7 +106,7 @@ function cleanLook(look, names) {
       name,
       shape: SHAPES.includes(item.shape) ? item.shape : PLAIN.shape,
       color: isColor(item.color) ? item.color.toLowerCase() : PLAIN.color,
-      show: item.show === true,
+      show: item.show === true && !isBase(item.shape),
     };
   });
   return {
