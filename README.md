@@ -6,3 +6,4 @@ No build step:
 
 - `index.html` is the screen and the drawn dishes.
 - `meals.js` holds the meals and ideas, and picks the next time of day. `MEALS` says what each meal needs, and `IDEAS` says which meals go together and when. Test it with `node meals.test.js`.
+- `logo.svg` is the logo. The `icon-*.png` files are made from it, so redo them if it changes.
