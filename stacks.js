@@ -25,10 +25,15 @@ function move(stack, from, to) {
   return [...rest.slice(0, to), stack[from], ...rest.slice(to)];
 }
 
-// Removes ideas that no longer exist.
+// Puts an idea at the bottom, or takes it out when it is there. So it lies in a stack only once.
+function toggle(stack, key) {
+  return stack.includes(key) ? stack.filter(one => one !== key) : [...stack, key];
+}
+
+// Removes ideas that no longer exist, and copies left by older versions.
 function keepKnown(stacks, keys) {
   return Object.fromEntries(TIMES.map(time =>
-    [time.id, (stacks[time.id] || []).filter(key => keys.includes(key))]));
+    [time.id, [...new Set(stacks[time.id] || [])].filter(key => keys.includes(key))]));
 }
 
 // Every component the stacks need, once, with the meals that need it.
@@ -46,4 +51,4 @@ function shoppingList(stacks, ideas, meals) {
   return [...list.values()].map(item => ({ ...item, meals: [...item.meals] }));
 }
 
-if (typeof module !== 'undefined') module.exports = { startStacks, nextStack, move, drop, keepKnown, shoppingList };
+if (typeof module !== 'undefined') module.exports = { startStacks, nextStack, move, drop, toggle, keepKnown, shoppingList };

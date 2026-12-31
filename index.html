@@ -42,9 +42,12 @@ label.buy{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom
 .buy input{flex:none;width:26px;height:26px;min-height:0;accent-color:var(--ink)}
 .buy small{display:block;font-size:14px;opacity:.85}
 .buy:has(:checked) span{text-decoration:line-through;opacity:.65}
-nav{order:3}
+nav{order:3;z-index:2}
 :root:is([data-tab=morning],[data-tab=midday],[data-tab=evening]) #actions{order:2}
-.row .count{flex:none;padding:0 14px;font-size:15px}
+.row .count{flex:none;width:52px;text-align:center;font-size:24px}
+.row .open .count{margin-left:auto}
+.row .name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+#search{margin-bottom:12px}
 fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 legend{padding:0 0 6px}
 .pick{display:flex;align-items:center;justify-content:center;min-height:48px;border:2px solid var(--ink);border-radius:99px;cursor:pointer;position:relative}
@@ -57,7 +60,7 @@ legend{padding:0 0 6px}
 .row .open{flex:1;height:64px;display:flex;align-items:center;gap:12px;text-align:left;line-height:1.2;padding:0 0 0 8px;overflow:hidden}
 .row .thumb{flex:none;width:48px;height:48px;border-radius:14px;object-fit:cover}
 .row .grip,.row .out{flex:none;width:44px;height:56px;font-size:24px}
-.row .grip{touch-action:none;cursor:grab}
+.row .grip{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}
 .buttons button{flex:1 1 auto;border:2px solid var(--ink);border-radius:99px;padding:0 6px;font-size:16px;white-space:nowrap}
 nav{display:grid;grid-template-columns:1fr 1fr 1fr 1.6fr;margin-top:12px;position:sticky;bottom:0;background:var(--bg);padding-bottom:6px}
 nav button{font-size:16px;border-bottom:3px solid transparent}
@@ -104,6 +107,7 @@ details p{margin-bottom:14px}
   <p id="empty"></p>
   <div id="done" class="buttons"></div>
   <div id="actions" class="buttons"></div>
+  <input id="search" type="search" placeholder="Найти блюдо" aria-label="Найти блюдо" autocomplete="off">
   <section id="list"></section>
   <nav id="times" aria-label="Стопки и библиотека"></nav>
 </main>
@@ -152,14 +156,14 @@ details p{margin-bottom:14px}
     <small>С этим ключом можно менять и удалять блюда. Давай его только тем, кому доверяешь.</small>
   </form>
 </dialog>
-<script src="meals.js?v=12"></script>
-<script src="stacks.js?v=12"></script>
-<script src="recipes.js?v=12"></script>
-<script src="library.js?v=12"></script>
-<script src="backend.js?v=12"></script>
-<script src="store.js?v=12"></script>
-<script src="drawings.js?v=12"></script>
-<script src="looks.js?v=12"></script>
+<script src="meals.js?v=13"></script>
+<script src="stacks.js?v=13"></script>
+<script src="recipes.js?v=13"></script>
+<script src="library.js?v=13"></script>
+<script src="backend.js?v=13"></script>
+<script src="store.js?v=13"></script>
+<script src="drawings.js?v=13"></script>
+<script src="looks.js?v=13"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -275,6 +279,7 @@ function show() {
   const stack = own.stacks[tab];
   const key = opened || (picking ? null : stack?.[0]);
   $('back').hidden = !opened && !picking;
+  $('search').hidden = !picking || Boolean(opened);
   showCard(key);
   $('done').replaceChildren(...(stack && key && !opened && !picking ? doneButtons(stack) : []));
   $('actions').replaceChildren(...cardButtons(key));
@@ -305,19 +310,27 @@ function doneButtons(stack) {
   const label = document.createElement('h2');
   label.textContent = 'Приготовлено?';
   label.style.cssText = 'width:100%;margin:8px 0 0';
-  const buttons = [button('Убрать', () => setStack(drop(stack, 0)))];
-  if (stack.length > 1) buttons.unshift(button('Вниз стопки', () => setStack(move(stack, 0, stack.length)), 'main'));
+  const buttons = [button('Убрать', () => finish(drop(stack, 0)))];
+  if (stack.length > 1) buttons.unshift(button('Вниз стопки', () => finish(move(stack, 0, stack.length)), 'main'));
   return [label, ...buttons];
+}
+
+// After cooking, shows the next meal from its beginning.
+function finish(stack) {
+  if (setStack(stack)) scrollTo(0, 0);
 }
 
 function cardButtons(key) {
   if (opened) {
     const label = document.createElement('h2');
-    label.textContent = 'Положить в стопку';
+    label.textContent = 'В каких стопках лежит';
     label.style.cssText = 'width:100%;margin:8px 0 0';
-    const buttons = [label, ...TIMES.map(time => button(time.name, () => {
-      if (setStack([...own.stacks[time.id], key], time.id)) go(time.id);
-    }, 'main'))];
+    const buttons = [label, ...TIMES.map(time => {
+      const inside = own.stacks[time.id].includes(key);
+      const choice = button(time.name, () => setStack(toggle(own.stacks[time.id], key), time.id), inside ? 'main' : '');
+      choice.setAttribute('aria-pressed', inside);
+      return choice;
+    })];
     const mine = own.meals.find(meal => meal.id === key);
     return mine ? [...buttons, button('Изменить блюдо', () => openForm(mine))] : buttons;
   }
@@ -342,6 +355,7 @@ function setStack(stack, time = tab) {
 
 function pick() {
   picking = true;
+  $('search').value = '';
   show();
   scrollTo(0, 0);
 }
@@ -362,7 +376,10 @@ function row(key) {
   const dishes = dishesOf(meals);
   const thumb = document.createElement('span');
   thumb.className = 'thumb';
-  open.append(thumb, title(meals));
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = title(meals);
+  open.append(thumb, name);
   thumb.innerHTML = `<svg viewBox="0 0 300 300" aria-hidden="true">${table(dishes)}</svg>`;
   line.className = 'row';
   line.append(open);
@@ -373,35 +390,26 @@ function libraryRows() {
   return allIdeas().map(idea => row(ideaKey(idea)));
 }
 
-// The library for choosing: a tap puts the meal at the bottom of the stack.
-let looked = ''; // the words in the search field
+// The library for choosing. A tap puts the meal at the bottom of the stack, or takes it out.
+// The search field stays in the page, because redrawing it would close the keyboard.
 function pickRows(stack) {
-  const search = document.createElement('input');
-  search.type = 'search';
-  search.id = 'search';
-  search.placeholder = 'Найти блюдо';
-  search.setAttribute('aria-label', 'Найти блюдо');
-  search.value = looked;
-  search.style.marginBottom = '12px';
-  const rows = allIdeas().map(idea => {
-    const key = ideaKey(idea);
+  const plain = text => text.toLowerCase().replace(/ё/g, 'е');
+  const words = plain($('search').value.trim());
+  const found = allIdeas().map(ideaKey).filter(key => plain(nameOf(key)).includes(words));
+  if (!found.length) return ['Такого блюда в библиотеке нет.'];
+  return found.map(key => {
     const line = row(key);
-    const times = stack.filter(one => one === key).length;
+    const open = line.querySelector('.open');
     const count = document.createElement('span');
     count.className = 'count';
-    count.textContent = times === 0 ? '+' : times === 1 ? 'в стопке' : `в стопке: ${times}`;
-    line.querySelector('.open').onclick = () => setStack([...own.stacks[tab], key]);
-    line.append(count);
+    count.textContent = stack.includes(key) ? '✓' : '+';
+    open.setAttribute('aria-pressed', stack.includes(key));
+    open.append(count);
+    open.onclick = () => setStack(toggle(own.stacks[tab], key));
     return line;
   });
-  const filter = () => {
-    looked = search.value;
-    rows.forEach(line => { line.hidden = !line.textContent.toLowerCase().includes(looked.trim().toLowerCase()); });
-  };
-  search.oninput = filter;
-  filter();
-  return [search, ...rows];
 }
+$('search').oninput = show;
 
 function shoppingRows() {
   const list = shoppingList(own.stacks, allIdeas(), allMeals());
@@ -450,32 +458,64 @@ function stackRows(stack) {
   })];
 }
 
+// Letting go of a row can count as a tap on what lies under the finger. Ignores that tap.
+function skipClick() {
+  const stop = event => { event.stopPropagation(); event.preventDefault(); };
+  document.addEventListener('click', stop, { capture: true });
+  setTimeout(() => document.removeEventListener('click', stop, { capture: true }), 100);
+}
+
 // Drags a row to any place. The other rows make room, and the stack changes on release.
+// When the finger rests near the top or bottom of the screen, the page scrolls along.
+// Listens on the document: if the row disappears, the drag still ends and the page is not stuck.
 function drag(event, line, stack, from) {
-  const grip = event.currentTarget;
+  if (holding || event.button > 0) return; // a second finger or another mouse button
+  const pointer = event.pointerId;
   const rows = [...document.querySelectorAll('.row')];
   const step = rows[1].offsetTop - rows[0].offsetTop;
   const startY = event.pageY;
+  let fingerY = event.clientY;
   let to = from;
   holding = true;
   line.classList.add('held');
-  grip.setPointerCapture(event.pointerId);
-  grip.onpointermove = moved => {
-    const by = moved.pageY - startY;
-    to = Math.max(0, Math.min(stack.length - 1, from + Math.round(by / step)));
+  event.currentTarget.setPointerCapture(pointer);
+
+  const place = () => {
+    const by = Math.max(-from * step, Math.min((stack.length - 1 - from) * step, fingerY + scrollY - startY));
+    to = from + Math.round(by / step);
     rows.forEach((other, i) => {
       const room = i > from && i <= to ? -step : i < from && i >= to ? step : 0;
       other.style.transform = `translateY(${other === line ? by : room}px)`;
     });
   };
+  let restsSince = null; // when the finger came to the edge
+  const follow = now => {
+    if (!holding) return;
+    const [top, bottom] = [80, $('times').getBoundingClientRect().top - 60];
+    const speed = fingerY < top ? fingerY - top : Math.max(0, fingerY - bottom);
+    restsSince = speed ? restsSince ?? now : null;
+    if (speed && now - restsSince > 300) {
+      scrollBy(0, Math.max(-12, Math.min(12, speed / 4)));
+      place();
+    }
+    requestAnimationFrame(follow);
+  };
+  const listening = new AbortController();
+  const on = (type, act) => document.addEventListener(type,
+    one => { if (one.pointerId === pointer) act(one); }, { signal: listening.signal });
   const end = target => {
-    grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;
+    listening.abort();
     holding = false;
-    if (target === from) show();
+    skipClick();
+    // The stack may have changed meanwhile, for example by a shared library.
+    if (target === from || own.stacks[tab].join() !== stack.join()) show();
     else setStack(move(stack, from, target));
   };
-  grip.onpointerup = () => end(to);
-  grip.onpointercancel = () => end(from);
+  on('pointermove', moved => { fingerY = moved.clientY; place(); });
+  on('pointerup', () => end(to));
+  on('pointercancel', () => end(from));
+  on('lostpointercapture', () => end(from));
+  requestAnimationFrame(follow);
 }
 
 // Keeps a new look, unless the meal was changed or deleted while the AI was thinking.
@@ -715,6 +755,15 @@ $('backendCancel').onclick = () => $('sharing').close();
 $('sharing').onclose = () => { $('secret').type = 'password'; };
 afterSave = () => setTimeout(() => sync().catch(() => {}));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync().catch(() => {}); });
+
+// Takes over what another open tab has saved, so that the tabs do not undo each other.
+addEventListener('storage', event => {
+  if (event.key !== OWN_KEY) return;
+  Object.assign(own, loadOwn());
+  own.stacks = keepKnown(own.stacks || startStacks(allIdeas()), allIdeas().map(ideaKey));
+  if (opened && !ideaOf(opened)) opened = null;
+  show();
+});
 
 let sure = false;
 $('remove').onclick = () => {

@@ -11,6 +11,12 @@ const readSaved = (key, empty) => {
 let backend = readSaved(BACKEND_KEY, null);
 let unsent = readSaved(UNSENT_KEY, []);
 
+// Another tab may connect, disconnect or send meals.
+addEventListener('storage', event => {
+  if (event.key === BACKEND_KEY) backend = readSaved(BACKEND_KEY, null);
+  if (event.key === UNSENT_KEY) unsent = readSaved(UNSENT_KEY, []);
+});
+
 const connected = () => Boolean(backend);
 
 function setUnsent(ids) {

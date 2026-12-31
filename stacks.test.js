@@ -1,6 +1,6 @@
 // Checks the three stacks. Run with: node stacks.test.js
 const assert = require('assert');
-const { startStacks, nextStack, move, drop, keepKnown, shoppingList } = require('./stacks.js');
+const { startStacks, nextStack, move, drop, toggle, keepKnown, shoppingList } = require('./stacks.js');
 
 const stack = ['каша', 'омлет', 'блины', 'сырники'];
 
@@ -11,7 +11,10 @@ assert.deepStrictEqual(move(stack, 3, 0), ['сырники', 'каша', 'омл
 assert.deepStrictEqual(move(stack, 1, 99), ['каша', 'блины', 'сырники', 'омлет'], 'past the end is the end');
 assert.deepStrictEqual(move(['каша'], 0, 1), ['каша']);
 assert.deepStrictEqual(drop(stack, 0), ['омлет', 'блины', 'сырники']);
-assert.deepStrictEqual(drop(['каша', 'омлет', 'каша'], 2), ['каша', 'омлет'], 'the same meal may lie in a stack twice');
+
+// A meal lies in a stack once: the first tap puts it at the bottom, the second takes it out
+assert.deepStrictEqual(toggle(['каша'], 'омлет'), ['каша', 'омлет']);
+assert.deepStrictEqual(toggle(['каша', 'омлет'], 'каша'), ['омлет']);
 assert.deepStrictEqual(stack, ['каша', 'омлет', 'блины', 'сырники'], 'the old stack is not changed');
 
 // Ideas saved before there were stacks go into the stack of their time
@@ -39,5 +42,8 @@ assert.deepStrictEqual(shoppingList({ morning: ['a', 'a'], midday: [], evening: 
   { id: 'соль', name: 'Соль', meals: ['Омлет'] },
   { id: 'мука', name: 'Мука', meals: ['Блины'] },
 ], 'soup is only in the library, so no onion');
+
+// Copies saved by an older version, unknown keys and missing stacks are cleaned
+assert.deepStrictEqual(keepKnown({ morning: ['a', 'b', 'a', 'gone'] }, ['a', 'b']), { morning: ['a', 'b'], midday: [], evening: [] });
 
 console.log('All checks passed');
