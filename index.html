@@ -156,14 +156,15 @@ details p{margin-bottom:14px}
     <small>С этим ключом можно менять и удалять блюда. Давай его только тем, кому доверяешь.</small>
   </form>
 </dialog>
-<script src="meals.js?v=13"></script>
-<script src="stacks.js?v=13"></script>
-<script src="recipes.js?v=13"></script>
-<script src="library.js?v=13"></script>
-<script src="backend.js?v=13"></script>
-<script src="store.js?v=13"></script>
-<script src="drawings.js?v=13"></script>
-<script src="looks.js?v=13"></script>
+<script src="meals.js?v=14"></script>
+<script src="stacks.js?v=14"></script>
+<script src="recipes.js?v=14"></script>
+<script src="library.js?v=14"></script>
+<script src="backend.js?v=14"></script>
+<script src="store.js?v=14"></script>
+<script src="drawings.js?v=14"></script>
+<script src="guess.js?v=14"></script>
+<script src="looks.js?v=14"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -253,16 +254,17 @@ function table(dishes) {
 
 const ideaOf = key => allIdeas().find(idea => ideaKey(idea) === key);
 const nameOf = key => title(mealsOf(ideaOf(key), allMeals()));
+// Without a look from the AI the app guesses one, so every meal has a drawing at once.
 // Looks may come from other people, so they are cleaned each time before drawing.
-const dishesOf = meals => meals.filter(meal => DISHES[meal.id] || meal.look)
-  .map(meal => DISHES[meal.id]?.() || drawDish(cleanLook(meal.look, meal.components)));
+const lookOf = meal => cleanLook(meal.look || guessLook(meal.name, meal.components), meal.components);
+const dishesOf = meals => meals.map(meal => DISHES[meal.id]?.() || drawDish(lookOf(meal)));
 
-// The drawing of a component from any meal that has it, or nothing.
+// The drawing of a component, from any meal the AI has described or else guessed.
 function iconOf(component) {
   const same = name => String(name).toLowerCase() === component.toLowerCase();
   const owner = allMeals().find(meal => meal.look?.items?.some(item => same(item.name)));
-  if (!owner) return '';
-  const item = cleanLook({ items: owner.look.items }, [component]).items[0];
+  const look = owner ? { items: owner.look.items } : guessLook('', [component]);
+  const item = cleanLook(look, [component]).items[0];
   return `<svg viewBox="0 0 100 100" aria-hidden="true">${drawIcon(item)}</svg>`;
 }
 
@@ -529,8 +531,10 @@ function keepLook(meal, look) {
 function draw() {
   findLooks(() => own.meals, keepLook, (state, left, why) => {
     $('status').textContent = {
-      drawing: `Рисую, осталось блюд: ${left}`,
-      failed: `Не всё нарисовано (${why}). Попробую снова, когда откроешь приложение.`,
+      drawing: `ИИ уточняет рисунки, осталось: ${left}`,
+      failed: why === 'not found'
+        ? 'Рисую сам: сервер в Cloudflare старый и ещё не умеет рисовать.'
+        : `Рисую сам: ИИ не ответил (${why}).`,
       done: '',
     }[state];
     show();

@@ -12,6 +12,7 @@ No build step. After changing a `.js` file, raise its `?v=` number in `index.htm
 - `store.js` keeps added meals, stacks and ticks on the phone.
 - `recipes.js` finds recipes in the Russian Wikibooks and splits them into short steps. Test it with `node recipes.test.js`.
 - `drawings.js` draws meals and components as SVG in one style, from a short description. Test it with `node drawings.test.js`.
+- `guess.js` makes that description without any AI, from the names of the components. Teach it a food by adding a line. Test it with `node guess.test.js`.
 - `looks.js` asks an AI for that description.
 - `logo.svg` is the logo. The `icon-*.png` files are made from it, so redo them if it changes.
 
