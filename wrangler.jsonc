@@ -1,0 +1,9 @@
+// Cloudflare reads this file to deploy the backend. The database is created on the first deploy.
+{
+  "name": "meals",
+  "main": "backend/worker.js",
+  "compatibility_date": "2026-12-01",
+  "ai": { "binding": "AI" },
+  "d1_databases": [{ "binding": "DB", "database_name": "meals" }],
+  "observability": { "enabled": true }
+}

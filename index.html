@@ -54,7 +54,7 @@ nav button{font-size:16px;border-bottom:3px solid transparent}
 nav [aria-pressed=true]{border-color:var(--ink)}
 #empty{margin:auto 0}
 dialog{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
-#save,#recipeSave{background:var(--btn);color:var(--on);border-radius:99px}
+#save,#recipeSave,#connect{background:var(--btn);color:var(--on);border-radius:99px}
 form{max-width:520px;margin:auto;padding:20px;display:grid;gap:18px}
 label{display:grid;gap:6px}
 input,textarea,select{font:inherit;width:100%;min-height:48px;padding:10px 14px;border:0;border-radius:16px;background:#fff;color:#2b0a16}
@@ -75,6 +75,7 @@ summary::-webkit-details-marker{display:none}
 summary::after{content:"+";margin-left:auto;font-size:26px}
 details[open] summary::after{content:"–"}
 details p{margin-bottom:14px}
+.take,#invent,#suggest,#newKey,#disconnect,#backendCancel{border:2px solid var(--ink);border-radius:99px;padding:0 10px}
 .take{width:100%;margin-bottom:14px}
 #variants{display:grid;gap:10px}
 #problem{background:#ffc936;color:#33200a;border-radius:16px;padding:10px 14px}
@@ -101,32 +102,54 @@ details p{margin-bottom:14px}
   <form id="form">
     <h1 id="formTitle"></h1>
     <label>Название<input id="mealName" maxlength="80" autocomplete="off" placeholder="Гречка с грибами"></label>
+    <button type="button" id="suggest">Придумать рецепт с ИИ</button>
+    <p id="suggestStatus" role="status"></p>
     <label id="when2">В какую стопку<select id="mealTime"></select></label>
     <label>Что нужно<textarea id="mealComponents" maxlength="600" placeholder="Гречка, грибы, лук"></textarea><small>Через запятую или с новой строки</small></label>
+    <label>Как готовить<textarea id="mealSteps" maxlength="6000" placeholder="Промыть гречку&#10;Варить 15 минут"></textarea><small>Можно оставить пустым. Каждый шаг с новой строки</small></label>
     <p id="problem" role="alert" hidden></p>
     <button id="save">Сохранить</button>
     <div id="more"><button type="button" id="redraw">Новая картинка</button><button type="button" id="remove">Удалить</button></div>
     <button type="button" id="cancel">Отмена</button>
-    <small>Картинки рисует нейросеть Pollinations.ai. Ей отправляются только название блюда и продукты.</small>
+    <small id="painter"></small>
   </form>
 </dialog>
 <dialog id="recipe" aria-labelledby="recipeTitle">
   <form id="recipeForm">
     <h1 id="recipeTitle"></h1>
     <label>Мои шаги<textarea id="steps" maxlength="6000" placeholder="Промыть гречку&#10;Варить 15 минут&#10;Обжарить грибы с луком"></textarea><small>Каждый шаг с новой строки</small></label>
+    <button type="button" id="invent">Написать шаги с ИИ</button>
     <p id="recipeStatus" role="status"></p>
     <button id="recipeSave">Сохранить</button>
     <button type="button" id="recipeCancel">Отмена</button>
-    <h2>Варианты из интернета</h2>
-    <div id="variants"></div>
-    <small>Рецепты из Викиучебников, лицензия CC BY-SA. Туда отправляются только название блюда и продукты.</small>
+    <section id="web">
+      <h2>Варианты из интернета</h2>
+      <div id="variants"></div>
+      <small>Рецепты из Викиучебников, лицензия CC BY-SA. Туда отправляются только название блюда и продукты.</small>
+    </section>
   </form>
 </dialog>
-<script src="meals.js?v=7"></script>
-<script src="stacks.js?v=7"></script>
-<script src="recipes.js?v=7"></script>
-<script src="store.js?v=7"></script>
-<script src="pictures.js?v=7"></script>
+<dialog id="sharing" aria-labelledby="sharingTitle">
+  <form id="sharingForm">
+    <h1 id="sharingTitle">Общая библиотека</h1>
+    <p>С адресом и ключом блюда, рецепты и картинки общие для всех, у кого есть ключ. Стопки и покупки остаются только здесь.</p>
+    <label>Адрес<input id="address" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="meals.имя.workers.dev"></label>
+    <label>Секретный ключ<input id="secret" type="password" autocomplete="off"></label>
+    <p id="sharingStatus" role="status"></p>
+    <button id="connect">Подключить</button>
+    <button type="button" id="newKey">Создать и скопировать новый ключ</button>
+    <button type="button" id="disconnect">Отключить</button>
+    <button type="button" id="backendCancel">Закрыть</button>
+    <small>С этим ключом можно менять и удалять блюда. Давай его только тем, кому доверяешь.</small>
+  </form>
+</dialog>
+<script src="meals.js?v=9"></script>
+<script src="stacks.js?v=9"></script>
+<script src="recipes.js?v=9"></script>
+<script src="library.js?v=9"></script>
+<script src="backend.js?v=9"></script>
+<script src="store.js?v=9"></script>
+<script src="pictures.js?v=9"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -339,7 +362,7 @@ function cardButtons(key) {
   const shop = button('Список покупок', () => go(SHOPPING));
   if (key) return [shop];
   const add = button('Новое блюдо', () => openForm(null), 'main');
-  return tab === LIBRARY ? [add] : [shop, add];
+  return tab === LIBRARY ? [add, button(connected() ? 'Общая: включена' : 'Сделать общей', openSharing)] : [shop, add];
 }
 
 // Saves one stack and shows it. Returns false when the phone refuses to save.
@@ -367,6 +390,7 @@ function row(key) {
   const dishes = dishesOf(meals);
   const thumb = document.createElement('span');
   thumb.className = 'thumb';
+  open.append(thumb, title(meals)); // before usePicture, which may answer at once
   if (dishes.length) thumb.innerHTML = `<svg viewBox="0 0 300 300" aria-hidden="true">${table(dishes)}</svg>`;
   else usePicture(mealKey(meals[0]), picture => {
     const image = new Image();
@@ -376,7 +400,6 @@ function row(key) {
     thumb.replaceWith(image);
   });
   line.className = 'row';
-  open.append(thumb, title(meals));
   line.append(open);
   return line;
 }
@@ -472,14 +495,21 @@ function draw() {
 }
 
 function openForm(meal) {
+  formOpened += 1;
   editing = meal ? meal.id : null;
   $('formTitle').textContent = meal ? 'Изменить блюдо' : 'Новое блюдо';
   $('mealName').value = meal ? meal.name : '';
   $('mealTime').value = tab === LIBRARY ? 'morning' : tab;
   $('when2').hidden = Boolean(meal);
   $('mealComponents').value = meal ? meal.components.join('\n') : '';
+  $('mealSteps').value = own.recipes[meal?.id]?.steps.join('\n') || '';
+  $('suggest').hidden = !connected();
+  $('suggestStatus').textContent = '';
   $('more').hidden = !meal;
   $('problem').hidden = true;
+  $('painter').textContent = connected()
+    ? 'Картинки рисует ИИ на твоём бэкенде.'
+    : 'Картинки рисует нейросеть Pollinations.ai. Ей отправляются только название блюда и продукты.';
   $('editor').showModal();
 }
 
@@ -489,8 +519,8 @@ function complain(text) {
 }
 
 // Saves changed meals, or keeps the old ones when the phone refuses.
-function keep(meals, ideas, stacks) {
-  const changed = { ...own, meals, ideas, stacks };
+function keep(meals, ideas, stacks, recipes) {
+  const changed = { ...own, meals, ideas, stacks, recipes };
   if (!saveOwn(changed)) {
     complain('Не получилось сохранить на этом телефоне.');
     return false;
@@ -502,16 +532,19 @@ function keep(meals, ideas, stacks) {
 
 $('form').onsubmit = event => {
   event.preventDefault();
-  const id = editing || 'own-' + Date.now();
+  const id = editing || 'own-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
   const added = newMeal(id, $('mealName').value, $('mealTime').value, $('mealComponents').value);
   if (!added) return complain('Напиши название и хотя бы один продукт.');
+  const steps = ownSteps($('mealSteps').value);
+  const recipes = { ...own.recipes, [id]: { steps, sources: own.recipes[id]?.sources || [] } };
+  if (!steps.length) delete recipes[id];
   if (editing) {
-    if (!keep(own.meals.map(meal => meal.id === id ? added.meal : meal), own.ideas, own.stacks)) return;
+    if (!keep(own.meals.map(meal => meal.id === id ? added.meal : meal), own.ideas, own.stacks, recipes)) return;
     show();
   } else {
     const time = added.idea.time;
     const stacks = { ...own.stacks, [time]: [...own.stacks[time], ideaKey(added.idea)] };
-    if (!keep([...own.meals, added.meal], [...own.ideas, added.idea], stacks)) return;
+    if (!keep([...own.meals, added.meal], [...own.ideas, added.idea], stacks, recipes)) return;
     go(tab, ideaKey(added.idea));
   }
   draw();
@@ -527,9 +560,11 @@ function openRecipe(meal) {
   $('recipeTitle').textContent = meal.name;
   $('steps').value = saved.steps.join('\n');
   $('recipeStatus').textContent = '';
+  $('invent').hidden = !connected();
   $('recipe').showModal();
   $('recipe').scrollTop = 0;
-  showVariants(meal);
+  $('web').hidden = connected(); // the AI suggests instead
+  if (!connected()) showVariants(meal);
 }
 
 async function showVariants(meal) {
@@ -580,7 +615,95 @@ $('recipeForm').onsubmit = event => {
   $('recipe').close();
   show();
 };
+// Asks the AI for a recipe and gives it to use. Says in status how it went.
+async function suggest(control, status, about, use) {
+  control.disabled = true;
+  status.textContent = 'Придумываю рецепт…';
+  try {
+    use(await (await ask('POST', '/recipe', about)).json());
+    status.textContent = 'Рецепт готов. Прочитай его, поправь и сохрани: ИИ может ошибаться.';
+  } catch {
+    status.textContent = 'Не получилось. Попробуй ещё раз.';
+  }
+  control.disabled = false;
+}
+
+let formOpened = 0; // counts openings, so a late answer does not land in another meal
+$('suggest').onclick = () => {
+  const name = $('mealName').value.trim();
+  const form = formOpened;
+  if (!name) return complain('Сначала напиши название.');
+  $('problem').hidden = true;
+  suggest($('suggest'), $('suggestStatus'),
+    { name, components: splitComponents($('mealComponents').value), steps: ownSteps($('mealSteps').value) },
+    recipe => {
+      if (form !== formOpened) return;
+      $('mealComponents').value = recipe.components.join('\n');
+      $('mealSteps').value = recipe.steps.join('\n');
+    });
+};
+$('invent').onclick = () => {
+  const meal = cooking;
+  suggest($('invent'), $('recipeStatus'),
+    { name: meal.name, components: meal.components, steps: ownSteps($('steps').value) },
+    recipe => { if (meal === cooking) $('steps').value = recipe.steps.join('\n'); });
+};
 $('recipeCancel').onclick = () => $('recipe').close();
+
+function openSharing() {
+  $('address').value = backend?.address || '';
+  $('secret').value = backend?.key || '';
+  $('disconnect').hidden = !connected();
+  $('sharingStatus').textContent = '';
+  $('sharing').showModal();
+}
+
+// Sends changes and takes the shared library. Without internet it waits for the next time.
+function sync() {
+  return syncLibrary(() => own, fresh => {
+    fresh.stacks = keepKnown(own.stacks, [...IDEAS, ...fresh.ideas].map(ideaKey));
+    if (!saveOwn(fresh, true)) return;
+    Object.assign(own, fresh);
+    if (opened && !ideaOf(opened)) opened = null;
+    show();
+    draw();
+  });
+}
+
+$('sharingForm').onsubmit = async event => {
+  event.preventDefault();
+  if (!$('address').value.trim() || !$('secret').value.trim()) {
+    $('sharingStatus').textContent = 'Нужны и адрес, и ключ.';
+    return;
+  }
+  $('sharingStatus').textContent = 'Подключаюсь…';
+  try {
+    await connect($('address').value, $('secret').value, own);
+    await sync();
+    $('sharing').close();
+    show();
+  } catch (error) {
+    $('sharingStatus').textContent = {
+      401: 'Ключ не подошёл.',
+      500: 'На сервере не задан SECRET_KEY, или он короче 32 знаков.',
+    }[error.status] || 'Сервер не ответил. Проверь адрес.';
+  }
+};
+$('newKey').onclick = async () => {
+  $('secret').value = newSecretKey();
+  $('secret').type = 'text';
+  try {
+    await navigator.clipboard.writeText($('secret').value);
+    $('sharingStatus').textContent = 'Ключ скопирован. Вставь его в Cloudflare как SECRET_KEY.';
+  } catch {
+    $('sharingStatus').textContent = 'Скопируй ключ и вставь его в Cloudflare как SECRET_KEY.';
+  }
+};
+$('disconnect').onclick = () => { disconnect(); $('sharing').close(); show(); };
+$('backendCancel').onclick = () => $('sharing').close();
+$('sharing').onclose = () => { $('secret').type = 'password'; };
+afterSave = () => setTimeout(() => sync().catch(() => {}));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync().catch(() => {}); });
 
 let sure = false;
 $('remove').onclick = () => {
@@ -591,9 +714,9 @@ $('remove').onclick = () => {
   }
   const ideas = own.ideas.filter(idea => !idea.meals.includes(editing));
   const stacks = keepKnown(own.stacks, [...IDEAS, ...ideas].map(ideaKey));
-  if (!keep(own.meals.filter(meal => meal.id !== editing), ideas, stacks)) return;
-  delete own.recipes[editing];
-  saveOwn(own);
+  const recipes = { ...own.recipes };
+  delete recipes[editing];
+  if (!keep(own.meals.filter(meal => meal.id !== editing), ideas, stacks, recipes)) return;
   go(tab);
 };
 
@@ -602,6 +725,7 @@ $('redraw').onclick = async () => {
   $('editor').close();
   await deletePicture(key).catch(() => {});
   addresses.delete(key);
+  redrawn.add(key);
   show();
   draw();
 };
@@ -618,6 +742,7 @@ for (const [id, name] of [...TIMES.map(time => [time.id, time.name]), [LIBRARY, 
 }
 show();
 if (own.meals.length) draw();
+sync().catch(() => {});
 }
 </script>
 </body>

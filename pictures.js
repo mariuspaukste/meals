@@ -1,6 +1,6 @@
 // Makes pictures of meals and components, one at a time, and keeps them in store.js.
 // Uses the free Pollinations service: no key, but only one picture every 45 seconds.
-// drawPicture is the only part to replace when the app gets its own backend.
+// With a backend, its AI draws instead, with no waiting. Finished pictures are shared there.
 // Trap: the picture model does not understand Russian, so names are translated first.
 
 const WAIT_SECONDS = 45;
@@ -26,7 +26,13 @@ async function toEnglish(text) {
 }
 
 // Returns a picture, or null when the free limit says to wait.
-async function drawPicture({ text, style }) {
+const redrawn = new Set(); // keys to draw anew, not take from the backend
+async function drawPicture({ key, text, style }) {
+  if (connected()) {
+    const answer = await ask('POST', '/picture', { key, text, style, redo: redrawn.has(key) });
+    redrawn.delete(key);
+    return answer.blob();
+  }
   const prompt = `${await toEnglish(text)}, ${style}`;
   const seed = Math.floor(Math.random() * 1e6);
   const address = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt);
@@ -62,7 +68,7 @@ async function drawMissing(getMeals, tell) {
         missing = await findMissing(getMeals(), failed);
         if (missing.length) {
           tell('drawing', missing.length);
-          await pause(WAIT_SECONDS);
+          await pause(connected() ? 0 : WAIT_SECONDS);
         }
       }
     } while (again);

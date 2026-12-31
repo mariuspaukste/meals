@@ -11,10 +11,16 @@ function loadOwn() {
   return { meals: [], ideas: [], recipes: {}, bought: [] };
 }
 
-// Returns false when the phone refuses to save.
-function saveOwn(own) {
+// Returns false when the phone refuses to save. Changed meals are marked to be sent.
+let afterSave = () => {};
+function saveOwn(own, fromBackend = false) {
   try {
+    const changed = connected() && !fromBackend ? changedIds(loadOwn(), own) : [];
     localStorage.setItem(OWN_KEY, JSON.stringify(own));
+    if (changed.length) {
+      setUnsent([...unsent, ...changed]);
+      afterSave();
+    }
     return true;
   } catch {
     return false;
