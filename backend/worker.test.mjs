@@ -17,6 +17,7 @@ function fakeEnv(key = KEY) {
   const env = {
     SECRET_KEY: key, DB: { prepare: sql => statement(sql) }, asked,
     AI: { run: async (model, input) => {
+      if (env.broken) throw new Error('daily limit used');
       asked.push({ model, input });
       if (model.includes('flux')) return { image: Buffer.from('picture' + asked.length).toString('base64') };
       return { choices: [{ message: { content: env.says } }] };
@@ -64,8 +65,8 @@ assert.strictEqual((await call(env, 'PUT', '/library/own-1', soup, '')).status, 
 // Pictures: drawn once, then taken from the database, and drawn again on request
 const wish = { key: 'component:грибы', text: 'Грибы', style: 'food photo' };
 const first = await call(env, 'POST', '/picture', wish);
-assert.strictEqual(first.headers.get('Content-Type'), 'image/jpeg');
 const bytes = await first.text();
+assert.strictEqual(atob(bytes).slice(0, 7), 'picture', 'sent as base64: decoding here would take too long for the free plan');
 const drawn = env.asked.length;
 assert.strictEqual(await (await call(env, 'POST', '/picture', wish)).text(), bytes);
 assert.strictEqual(env.asked.length, drawn, 'the second time no AI is used');
@@ -85,5 +86,9 @@ assert(!JSON.stringify(env.asked.at(-1).input).includes('undefined'));
 env.says = 'Не знаю такого блюда.';
 assert.strictEqual((await recipe()).status, 502, 'no lists, no recipe');
 assert.strictEqual((await call(env, 'POST', '/recipe', { name: '' })).status, 400);
+env.broken = true;
+const failed = await call(env, 'POST', '/picture', { ...wish, key: 'component:лук' });
+assert.strictEqual(failed.status, 502);
+assert.deepStrictEqual(await failed.json(), { error: 'daily limit used' }, 'the reason is passed on');
 assert.strictEqual((await call(env, 'GET', '/nothing')).status, 404);
 console.log('All checks passed');

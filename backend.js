@@ -29,7 +29,10 @@ async function ask(method, path, body, to = backend) {
     headers: { Authorization: 'Bearer ' + to.key, ...(body && { 'Content-Type': 'application/json' }) },
     body: body && JSON.stringify(body),
   });
-  if (!answer.ok) throw Object.assign(new Error('backend'), { status: answer.status });
+  if (!answer.ok) {
+    const { error } = await answer.json().catch(() => ({}));
+    throw Object.assign(new Error(error || 'код ' + answer.status), { status: answer.status });
+  }
   return answer;
 }
 

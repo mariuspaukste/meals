@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Еда</title>
-<meta name="claude:search" content="A small meal idea app for a phone, in Russian. It keeps three stacks of meals, for morning, midday and evening, with no dates. The top one is next: it shows a picture, the components and the steps. A cooked meal goes to the bottom, leaves the stack or is dragged to any place, and a library holds all meals. It starts with a breakfast of porridge and eggs, drawn as a bowl and a plate on deep pomegranate red. The person can add, change and delete their own meals, pictures of the meal and its components are generated, and each meal can have short cooking steps, typed or taken from a free online cookbook. Also called a meal planner or breakfast ideas app.">
+<meta name="claude:search" content="A small meal idea app for a phone, in Russian. It keeps three stacks of meals, for morning, midday and evening, with no dates. The top one is next: it shows a picture, the components and the steps. A cooked meal goes to the bottom, leaves the stack or is dragged to any place, and a library holds all meals. It starts with a breakfast of porridge and eggs, drawn as a bowl and a plate on a colour of its own for each time of day: yellow, green and pomegranate red. The person can add, change and delete their own meals, pictures of the meal and its components are generated, and each meal can have short cooking steps, typed or taken from a free online cookbook. Also called a meal planner or breakfast ideas app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#8c1237">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,8 +14,10 @@
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap">
 <style>
-:root{--bg:#8c1237;--ink:#fff;--btn:#fff;--on:#6d0a28}
-:root[data-meal=none]{--bg:#2d4a3a;--ink:#fff;--btn:#fff;--on:#2d4a3a}
+:root{--bg:#35302c;--ink:#fff;--btn:#fff;--on:#35302c;--soft:color-mix(in srgb,var(--ink) 13%,transparent)}
+:root[data-tab=morning]{--bg:#ffc936;--ink:#33200a;--btn:#33200a;--on:#fff}
+:root[data-tab=midday]{--bg:#1d6b4c;--on:#134a34}
+:root[data-tab=evening]{--bg:#8c1237;--on:#6d0a28}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.45 Nunito,ui-rounded,system-ui,sans-serif;transition:background .35s}
@@ -37,12 +39,12 @@ li img{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover}
 .buttons{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .buttons button.main{background:var(--btn);color:var(--on)}
 #back{align-self:start;text-decoration:underline;text-underline-offset:4px}
-label.buy{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid #ffffff40;line-height:1.25}
-.buy input{flex:none;width:26px;height:26px;min-height:0;accent-color:#ffc936}
+label.buy{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--soft);line-height:1.25}
+.buy input{flex:none;width:26px;height:26px;min-height:0;accent-color:var(--ink)}
 .buy small{display:block;font-size:14px;opacity:.85}
 .buy:has(:checked) span{text-decoration:line-through;opacity:.65}
 #list h2{margin:12px 0 8px}
-.row{display:flex;align-items:center;gap:10px;height:64px;margin-bottom:8px;border-radius:20px;background:#ffffff1f;padding-right:4px;position:relative}
+.row{display:flex;align-items:center;gap:10px;height:64px;margin-bottom:8px;border-radius:20px;background:var(--soft);padding-right:4px;position:relative}
 .row.held{z-index:1;background:var(--btn);color:var(--on)}
 .row .open{flex:1;height:64px;display:flex;align-items:center;gap:12px;text-align:left;line-height:1.2;padding:0 0 0 8px;overflow:hidden}
 .row .thumb{flex:none;width:48px;height:48px;border-radius:14px;object-fit:cover}
@@ -58,7 +60,7 @@ dialog{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;
 form{max-width:520px;margin:auto;padding:20px;display:grid;gap:18px}
 label{display:grid;gap:6px}
 input,textarea,select{font:inherit;width:100%;min-height:48px;padding:10px 14px;border:0;border-radius:16px;background:#fff;color:#2b0a16}
-input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #ffc936}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 textarea{min-height:130px;resize:vertical}
 form small{font-size:14px;line-height:1.4}
 ol{margin:0 0 16px;padding:0;list-style:none;counter-reset:step;display:grid;gap:12px}
@@ -78,7 +80,7 @@ details p{margin-bottom:14px}
 .take,#invent,#suggest,#newKey,#disconnect,#backendCancel{border:2px solid var(--ink);border-radius:99px;padding:0 10px}
 .take{width:100%;margin-bottom:14px}
 #variants{display:grid;gap:10px}
-#problem{background:#ffc936;color:#33200a;border-radius:16px;padding:10px 14px}
+#problem{background:#fff;color:#8c1237;border-radius:16px;padding:10px 14px}
 #more{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #more button,#cancel,#recipeCancel,.take{border:2px solid var(--ink);border-radius:99px;padding:0 10px}
 </style>
@@ -143,13 +145,13 @@ details p{margin-bottom:14px}
     <small>С этим ключом можно менять и удалять блюда. Давай его только тем, кому доверяешь.</small>
   </form>
 </dialog>
-<script src="meals.js?v=9"></script>
-<script src="stacks.js?v=9"></script>
-<script src="recipes.js?v=9"></script>
-<script src="library.js?v=9"></script>
-<script src="backend.js?v=9"></script>
-<script src="store.js?v=9"></script>
-<script src="pictures.js?v=9"></script>
+<script src="meals.js?v=10"></script>
+<script src="stacks.js?v=10"></script>
+<script src="recipes.js?v=10"></script>
+<script src="library.js?v=10"></script>
+<script src="backend.js?v=10"></script>
+<script src="store.js?v=10"></script>
+<script src="pictures.js?v=10"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -265,7 +267,7 @@ function scatter(count, cx, cy, radius, draw) {
 
 const DISHES = {
   porridge: () => `
-    <circle cx="156" cy="160" r="136" fill="#5c0621"/>
+    <circle cx="156" cy="160" r="136" fill="#000" opacity=".22"/>
     <circle cx="150" cy="150" r="138" fill="#2f6f8f"/><circle cx="150" cy="150" r="124" fill="#22566f"/>
     <circle cx="150" cy="153" r="117" fill="#f3e2c0"/>
     <path d="M60 130q35-32 75-12t70-8M70 190q40 24 85 4t70 6" fill="none" stroke="#dfc797" stroke-width="7" stroke-linecap="round"/>
@@ -273,7 +275,7 @@ const DISHES = {
     ${scatter(9, 200, 132, 40, (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M-15 0Q-4-12 15 0Q-4 12-15 0Z" fill="#a5642c"/><path d="M-10 0H9" stroke="#7a441a" stroke-width="2"/></g>`)}
     ${scatter(38, 146, 214, 38, (x, y, a) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="2.8" fill="${a % 2 ? '#3b2a1c' : '#7d8f45'}" transform="rotate(${a} ${x} ${y})"/>`)}`,
   eggs: () => `
-    <circle cx="156" cy="160" r="136" fill="#5c0621"/>
+    <circle cx="156" cy="160" r="136" fill="#000" opacity=".22"/>
     <circle cx="150" cy="150" r="138" fill="#2f6f8f"/><circle cx="150" cy="150" r="106" fill="#3f86a8"/>
     <path d="M62 128c-8-42 34-66 66-52 34-8 58 22 46 52 8 36-24 54-52 44-32 10-58-14-60-44Z" fill="#fff"/>
     <path d="M132 206c-10-34 18-60 48-54 30-10 58 14 50 44 6 32-24 48-48 40-24 8-46-8-50-30Z" fill="#fffaf0"/>
@@ -312,7 +314,8 @@ function showCard(key) {
   const meals = key ? mealsOf(ideaOf(key), allMeals()) : [];
   const dishes = dishesOf(meals);
   const place = TIMES.find(time => time.id === tab);
-  document.documentElement.dataset.meal = key || !place ? 'some' : 'none';
+  document.documentElement.dataset.tab = tab;
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   $('when').textContent = opened ? '' : place ? (key ? `${place.name}: следующее блюдо` : 'Стопка') : tab === SHOPPING ? 'Для всех трёх стопок' : 'Все блюда';
   $('name').textContent = key ? title(meals) : place ? place.name : tab === SHOPPING ? 'Покупки' : 'Библиотека';
   $('needs').replaceChildren(...meals.map(needs));
@@ -484,10 +487,10 @@ function drag(event, line, stack, from) {
 }
 
 function draw() {
-  drawMissing(() => own.meals, (state, left) => {
+  drawMissing(() => connected() ? allMeals() : own.meals, (state, left, why) => {
     $('status').textContent = {
       drawing: `Рисую картинки, осталось: ${left}. Не закрывай приложение.`,
-      failed: 'Не все картинки получились. Попробую снова, когда откроешь приложение.',
+      failed: `Не все картинки получились (${why}). Попробую снова, когда откроешь приложение.`,
       done: '',
     }[state];
     show();
@@ -741,7 +744,7 @@ for (const [id, name] of [...TIMES.map(time => [time.id, time.name]), [LIBRARY, 
   $('times').append(choice);
 }
 show();
-if (own.meals.length) draw();
+if (own.meals.length || connected()) draw();
 sync().catch(() => {});
 }
 </script>

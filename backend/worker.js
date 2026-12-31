@@ -38,7 +38,7 @@ export default {
       }
     } catch (error) {
       console.error(error);
-      return problem(502, 'failed');
+      return problem(502, String(error.message || error).slice(0, 300));
     }
   },
 };
@@ -80,6 +80,8 @@ async function deleteItem(id, env) {
 
 const isText = (value, most) => typeof value === 'string' && value.trim() !== '' && value.length <= most;
 
+// Answers with base64 text, which the browser decodes.
+// Trap: the free plan gives 10 ms of processor time for a request. Decoding a picture here takes longer.
 async function picture({ key, text, style, redo }, env) {
   if (!isText(key, 200) || !isText(text, 1000) || !isText(style, 500)) return problem(400, 'key, text and style are needed');
   const kept = !redo && await env.DB.prepare('SELECT jpeg FROM pictures WHERE key = ?').bind(key).first();
@@ -88,13 +90,12 @@ async function picture({ key, text, style, redo }, env) {
     const english = await write(env, 'Translate the food to English. Reply with the translation only.', text);
     const drawn = await env.AI.run(PICTURE_MODEL, {
       prompt: `${english || text}, ${style}`.slice(0, 2000),
-      seed: Math.floor(Math.random() * 1e6),
+      seed: redo ? Math.floor(Math.random() * 1e6) : 7, // the same seed keeps pictures alike
     });
     jpeg = drawn.image;
     await env.DB.prepare('INSERT OR REPLACE INTO pictures (key, jpeg) VALUES (?, ?)').bind(key, jpeg).run();
   }
-  const bytes = Uint8Array.from(atob(jpeg), letter => letter.charCodeAt(0));
-  return new Response(bytes, { headers: { ...HEADERS, 'Content-Type': 'image/jpeg' } });
+  return new Response(jpeg, { headers: { ...HEADERS, 'Content-Type': 'text/plain' } });
 }
 
 const RECIPE_RULES = `Ты пишешь простые домашние рецепты на русском языке.

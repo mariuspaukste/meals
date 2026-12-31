@@ -5,17 +5,22 @@
 
 const WAIT_SECONDS = 45;
 
-// The same component in two meals has the same key, so it is drawn once.
-const mealKey = meal => 'meal:' + meal.name.toLowerCase();
-const componentKey = name => 'component:' + name.toLowerCase();
+// One look for every picture. After changing it, raise LOOK_VERSION, and all pictures are drawn again.
+const LOOK_VERSION = 2;
+const LOOK = 'flat vector illustration, simple bold rounded shapes, no outlines, soft flat shadow, '
+  + 'seen from directly above, centered, plain solid warm cream background, no text, no cutlery, no people';
 
+// The same component in two meals has the same key, so it is drawn once.
+const mealKey = meal => `meal:${LOOK_VERSION}:${meal.name.toLowerCase()}`;
+const componentKey = name => `component:${LOOK_VERSION}:${name.toLowerCase()}`;
+
+// Built-in meals are drawn in index.html, so they need pictures only for their components.
 function picturesNeeded(meal) {
-  return [
-    { key: mealKey(meal), text: `${meal.name} (${meal.components.join(', ')})`,
-      style: 'a finished dish on one plate, seen from above, centered, plain dark red background, appetizing food photo' },
-    ...meal.components.map(name => ({ key: componentKey(name), text: name,
-      style: 'a single food ingredient, small pile, seen from above, centered, plain cream background, food photo' })),
-  ];
+  const components = meal.components.map(name =>
+    ({ key: componentKey(name), text: name, style: `a small pile of this one food ingredient, ${LOOK}` }));
+  if (MEALS.includes(meal)) return components;
+  return [{ key: mealKey(meal), text: `${meal.name} (${meal.components.join(', ')})`,
+    style: `served in one round blue ceramic plate, ${LOOK}` }, ...components];
 }
 
 async function toEnglish(text) {
@@ -31,10 +36,10 @@ async function drawPicture({ key, text, style }) {
   if (connected()) {
     const answer = await ask('POST', '/picture', { key, text, style, redo: redrawn.has(key) });
     redrawn.delete(key);
-    return answer.blob();
+    return (await fetch('data:image/jpeg;base64,' + await answer.text())).blob();
   }
   const prompt = `${await toEnglish(text)}, ${style}`;
-  const seed = Math.floor(Math.random() * 1e6);
+  const seed = redrawn.delete(key) ? Math.floor(Math.random() * 1e6) : 7;
   const address = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt);
   const answer = await fetch(`${address}?width=512&height=512&seed=${seed}`);
   if (answer.status === 402 || answer.status === 429) return null;
@@ -45,13 +50,14 @@ async function drawPicture({ key, text, style }) {
 
 const pause = seconds => new Promise(done => setTimeout(done, seconds * 1000));
 
-// Draws what is missing. tell(state, left) reports 'drawing', 'done' or 'failed'.
+// Draws what is missing. tell(state, left, why) reports 'drawing', 'done' or 'failed'.
 let running = false;
 let again = false;
 async function drawMissing(getMeals, tell) {
   if (running) { again = true; return; }
   running = true;
   const failed = new Set();
+  let why = '';
   try {
     do {
       again = false;
@@ -62,8 +68,9 @@ async function drawMissing(getMeals, tell) {
         try {
           const picture = await drawPicture(next);
           if (picture) await savePicture(next.key, picture);
-        } catch {
+        } catch (error) {
           failed.add(next.key);
+          why = error.message;
         }
         missing = await findMissing(getMeals(), failed);
         if (missing.length) {
@@ -72,9 +79,9 @@ async function drawMissing(getMeals, tell) {
         }
       }
     } while (again);
-    tell(failed.size ? 'failed' : 'done', 0);
-  } catch {
-    tell('failed', 0);
+    tell(failed.size ? 'failed' : 'done', 0, why);
+  } catch (error) {
+    tell('failed', 0, error.message);
   } finally {
     running = false;
   }
