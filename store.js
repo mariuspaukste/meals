@@ -1,4 +1,4 @@
-// Keeps the owner's meals and all pictures on this phone.
+// Keeps the owner's meals, recipes and all pictures on this phone.
 // Trap: Safari and the Home Screen app have separate storage, so they do not share meals.
 
 const OWN_KEY = 'meals.own';
@@ -6,9 +6,9 @@ const OWN_KEY = 'meals.own';
 function loadOwn() {
   try {
     const own = JSON.parse(localStorage.getItem(OWN_KEY));
-    if (own && Array.isArray(own.meals) && Array.isArray(own.ideas)) return own;
+    if (own && Array.isArray(own.meals) && Array.isArray(own.ideas)) return { recipes: {}, ...own };
   } catch {}
-  return { meals: [], ideas: [] };
+  return { meals: [], ideas: [], recipes: {} };
 }
 
 // Returns false when the phone refuses to save.

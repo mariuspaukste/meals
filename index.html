@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Еда</title>
-<meta name="claude:search" content="A small meal idea app for a phone, in Russian. It looks at the time of day, suggests what to eat next and lists the components each meal needs. It starts with a breakfast of porridge and eggs, drawn as a bowl and a plate on deep pomegranate red. The person can add, change and delete their own meals, and pictures of the meal and its components are generated. Also called a meal planner or breakfast ideas app.">
+<meta name="claude:search" content="A small meal idea app for a phone, in Russian. It looks at the time of day, suggests what to eat next and lists the components each meal needs. It starts with a breakfast of porridge and eggs, drawn as a bowl and a plate on deep pomegranate red. The person can add, change and delete their own meals, pictures of the meal and its components are generated, and each meal can have short cooking steps, typed or taken from a free online cookbook. Also called a meal planner or breakfast ideas app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#8c1237">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -35,22 +35,39 @@ li img{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover}
 #photo{display:block;width:min(100%,38vh,340px);min-width:200px;aspect-ratio:1;object-fit:cover;border-radius:32px;margin:14px auto}
 #status{font-size:15px;margin-bottom:12px}
 #actions{display:flex;gap:10px;margin-top:auto}
-#actions button{flex:1;border:2px solid var(--ink);border-radius:99px;padding:0 14px}
-#actions #another,#save{background:var(--btn);color:var(--on);border-radius:99px;padding:0 24px}
+#actions button{flex:1 1 auto;border:2px solid var(--ink);border-radius:99px;padding:0 6px;font-size:16px;white-space:nowrap}
+#actions #another{background:var(--btn);color:var(--on);border-radius:99px;padding:0 24px}
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
 nav button{border-bottom:3px solid transparent}
 nav [aria-pressed=true]{border-color:var(--ink)}
 #empty{margin:auto 0}
 dialog{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
+#save,#recipeSave{background:var(--btn);color:var(--on);border-radius:99px}
 form{max-width:520px;margin:auto;padding:20px;display:grid;gap:18px}
 label{display:grid;gap:6px}
 input,textarea,select{font:inherit;width:100%;min-height:48px;padding:10px 14px;border:0;border-radius:16px;background:#fff;color:#2b0a16}
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #ffc936}
 textarea{min-height:130px;resize:vertical}
 form small{font-size:14px;line-height:1.4}
+ol{margin:0 0 16px;padding:0;list-style:none;counter-reset:step;display:grid;gap:12px}
+ol li{all:unset;display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;counter-increment:step;overflow-wrap:anywhere}
+ol li::before{content:counter(step);height:32px;border-radius:50%;background:var(--ink);color:var(--bg);text-align:center;line-height:32px;font-weight:800}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.head h2{margin:0}
+.head button{text-decoration:underline;text-underline-offset:4px}
+.from{font-size:14px;margin:-4px 0 16px}
+a{color:inherit}
+details{border:2px solid var(--ink);border-radius:20px;padding:0 16px}
+summary{min-height:52px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";margin-left:auto;font-size:26px}
+details[open] summary::after{content:"–"}
+details p{margin-bottom:14px}
+.take{width:100%;margin-bottom:14px}
+#variants{display:grid;gap:10px}
 #problem{background:#ffc936;color:#33200a;border-radius:16px;padding:10px 14px}
 #more{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#more button,#cancel{border:2px solid var(--ink);border-radius:99px;padding:0 10px}
+#more button,#cancel,#recipeCancel,.take{border:2px solid var(--ink);border-radius:99px;padding:0 10px}
 </style>
 </head>
 <body>
@@ -65,7 +82,7 @@ form small{font-size:14px;line-height:1.4}
   <div id="actions">
     <button id="change">Изменить</button>
     <button id="add">Добавить</button>
-    <button id="another">Другая идея</button>
+    <button id="another">Ещё идея</button>
   </div>
   <nav id="times" aria-label="Время дня"></nav>
 </main>
@@ -82,7 +99,20 @@ form small{font-size:14px;line-height:1.4}
     <small>Картинки рисует нейросеть Pollinations.ai. Ей отправляются только название блюда и продукты.</small>
   </form>
 </dialog>
+<dialog id="recipe" aria-labelledby="recipeTitle">
+  <form id="recipeForm">
+    <h1 id="recipeTitle"></h1>
+    <label>Мои шаги<textarea id="steps" maxlength="6000" placeholder="Промыть гречку&#10;Варить 15 минут&#10;Обжарить грибы с луком"></textarea><small>Каждый шаг с новой строки</small></label>
+    <p id="recipeStatus" role="status"></p>
+    <button id="recipeSave">Сохранить</button>
+    <button type="button" id="recipeCancel">Отмена</button>
+    <h2>Варианты из интернета</h2>
+    <div id="variants"></div>
+    <small>Рецепты из Викиучебников, лицензия CC BY-SA. Туда отправляются только название блюда и продукты.</small>
+  </form>
+</dialog>
 <script src="meals.js"></script>
+<script src="recipes.js"></script>
 <script src="store.js"></script>
 <script src="pictures.js"></script>
 <script>
@@ -103,12 +133,54 @@ function title(meals) {
   return names.length ? `${names.join(', ')} и ${last}` : last;
 }
 
+function numbered(steps) {
+  const list = document.createElement('ol');
+  list.append(...steps.map(step => {
+    const item = document.createElement('li');
+    const text = document.createElement('span');
+    text.textContent = step;
+    item.append(text);
+    return item;
+  }));
+  return list;
+}
+
+function sourceLink(source) {
+  const link = document.createElement('a');
+  link.href = source.link;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = source.title;
+  return link;
+}
+
+// The saved steps, and links to the recipes they were taken from.
+function stepsOf(meal) {
+  const recipe = own.recipes[meal.id];
+  if (!recipe) return [];
+  const parts = [numbered(recipe.steps)];
+  if (recipe.sources.length) {
+    const from = document.createElement('p');
+    from.className = 'from';
+    from.append('По рецепту из Викиучебников, CC BY-SA: ');
+    recipe.sources.forEach((source, i) => from.append(i ? ', ' : '', sourceLink(source)));
+    parts.push(from);
+  }
+  return parts;
+}
+
 // One meal and the list of what it needs.
 function needs(meal, _, meals) {
   const block = document.createElement('div');
   const heading = document.createElement('h2');
   const list = document.createElement('ul');
+  const head = document.createElement('div');
+  const open = document.createElement('button');
   heading.textContent = meals.length > 1 ? meal.name : 'Что нужно';
+  open.textContent = own.recipes[meal.id] ? 'Изменить рецепт' : 'Рецепт';
+  open.onclick = () => openRecipe(meal);
+  head.className = 'head';
+  head.append(heading, open);
   for (const component of meal.components) {
     const item = document.createElement('li');
     item.append(component);
@@ -120,7 +192,7 @@ function needs(meal, _, meals) {
     });
     list.append(item);
   }
-  block.append(heading, list);
+  block.append(head, list, ...stepsOf(meal));
   return block;
 }
 
@@ -233,7 +305,7 @@ function complain(text) {
 
 // Puts changed lists in place, or keeps the old ones when the phone refuses to save.
 function keep(meals, ideas) {
-  if (!saveOwn({ meals, ideas })) {
+  if (!saveOwn({ ...own, meals, ideas })) {
     complain('Не получилось сохранить на этом телефоне.');
     return false;
   }
@@ -256,6 +328,71 @@ $('form').onsubmit = event => {
   draw();
 };
 
+let cooking = null; // the meal in the recipe window
+let sources = [];   // where its steps came from
+
+function openRecipe(meal) {
+  const saved = own.recipes[meal.id] || { steps: [], sources: [] };
+  cooking = meal;
+  sources = [...saved.sources];
+  $('recipeTitle').textContent = meal.name;
+  $('steps').value = saved.steps.join('\n');
+  $('recipeStatus').textContent = '';
+  $('recipe').showModal();
+  $('recipe').scrollTop = 0;
+  showVariants(meal);
+}
+
+async function showVariants(meal) {
+  $('variants').textContent = 'Ищу…';
+  let content;
+  try {
+    const recipes = await findRecipes(meal);
+    content = recipes.length ? recipes.map(variant) : ['Ничего не нашлось. Можно написать свои шаги.'];
+  } catch {
+    content = ['Поиск не ответил. Проверь интернет и открой рецепт ещё раз.'];
+  }
+  if (cooking === meal) $('variants').replaceChildren(...content);
+}
+
+function variant(recipe) {
+  const box = document.createElement('details');
+  const name = document.createElement('summary');
+  const needed = document.createElement('p');
+  const take = document.createElement('button');
+  const from = document.createElement('p');
+  name.textContent = recipe.title;
+  needed.textContent = recipe.components.join(', ');
+  take.type = 'button';
+  take.className = 'take';
+  take.textContent = 'Добавить к моим шагам';
+  take.onclick = () => {
+    $('steps').value = [...ownSteps($('steps').value), ...recipe.steps].join('\n');
+    if (!sources.some(source => source.link === recipe.link)) sources.push({ title: recipe.title, link: recipe.link });
+    $('recipeStatus').textContent = 'Шаги добавлены. Поправь их и сохрани.';
+    $('recipe').scrollTop = 0;
+  };
+  from.append(sourceLink({ title: 'Открыть в Викиучебниках', link: recipe.link }));
+  box.append(name, needed, numbered(recipe.steps), take, from);
+  return box;
+}
+
+$('recipeForm').onsubmit = event => {
+  event.preventDefault();
+  const steps = ownSteps($('steps').value);
+  const recipes = { ...own.recipes };
+  if (steps.length) recipes[cooking.id] = { steps, sources };
+  else delete recipes[cooking.id];
+  if (!saveOwn({ ...own, recipes })) {
+    $('recipeStatus').textContent = 'Не получилось сохранить на этом телефоне.';
+    return;
+  }
+  own.recipes = recipes;
+  $('recipe').close();
+  show();
+};
+$('recipeCancel').onclick = () => $('recipe').close();
+
 let sure = false;
 $('remove').onclick = () => {
   if (!sure) {
@@ -264,6 +401,8 @@ $('remove').onclick = () => {
     return;
   }
   if (!keep(own.meals.filter(meal => meal.id !== editing), own.ideas.filter(idea => idea.meals[0] !== editing))) return;
+  delete own.recipes[editing];
+  saveOwn(own);
   index = 0;
   show();
 };
