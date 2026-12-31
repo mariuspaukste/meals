@@ -66,7 +66,7 @@ env.says = '{"vessel":"bowl"}';
 const wish = { rules: 'Describe', text: 'Суп' };
 assert.deepStrictEqual(await (await call(env, 'POST', '/write', wish)).json(), { text: '{"vessel":"bowl"}' });
 assert.strictEqual((await call(env, 'POST', '/write', { rules: 'Describe' })).status, 400);
-assert.deepStrictEqual(await (await call(env, 'GET', '/version', null, '')).json(), { version: 4 });
+assert.deepStrictEqual(await (await call(env, 'GET', '/version', null, '')).json(), { version: 5 });
 
 // A recipe comes back as two clean lists, however the AI marks them
 const recipe = async () => call(env, 'POST', '/recipe', { name: 'Гречка' });

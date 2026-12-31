@@ -4,7 +4,7 @@
 
 const APP = 'https://mariuspaukste.github.io';
 const TEXT_MODEL = '@cf/zai-org/glm-4.7-flash';
-const VERSION = 4;
+const VERSION = 5;
 const SHORTEST_KEY = 32;
 const LONGEST_ITEM = 50_000; // letters in one meal with its recipe
 
