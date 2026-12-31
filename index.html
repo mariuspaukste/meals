@@ -3,12 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Meals</title>
-<meta name="claude:search" content="A small meal idea app for a phone. It looks at the time of day, suggests the next meal and lists the components it needs. A button shows another idea, and tabs switch between morning, midday and evening. Each meal has a drawn dish on a full-screen colour, deep pomegranate red for porridge and yolk yellow for eggs. Also called a meal planner or breakfast ideas app.">
+<meta name="claude:search" content="A small meal idea app for a phone. It looks at the time of day, suggests what to eat next and lists the components each meal needs. The first idea is a breakfast of porridge and eggs together, drawn as a bowl and a plate on deep pomegranate red. Tabs switch between morning, midday and evening. Also called a meal planner or breakfast ideas app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
 <style>
 :root{--bg:#8c1237;--ink:#fff;--btn:#fff;--on:#6d0a28}
-:root[data-meal=eggs]{--bg:#ffc936;--ink:#33200a;--btn:#33200a;--on:#fff}
 :root[data-meal=none]{--bg:#2d4a3a;--ink:#fff;--btn:#fff;--on:#2d4a3a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -18,11 +17,11 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 main{min-height:100%;max-width:520px;margin:auto;padding:20px 20px 16px;display:flex;flex-direction:column}
-h1{font-size:48px;line-height:1.05;font-weight:600;margin:2px 0 0}
+h1{font-size:40px;line-height:1.05;font-weight:600;margin:2px 0 0}
 p{margin:0}
-#dish{display:block;width:min(100%,38vh,340px);min-width:220px;margin:16px auto}
+#dish{display:block;width:min(100%,32vh,340px);min-width:200px;margin:10px auto}
 h2{font-size:17px;font-weight:500;margin:0 0 8px}
-ul{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+ul{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 li{border:2px solid var(--ink);border-radius:99px;padding:6px 15px}
 #another{background:var(--btn);color:var(--on);border-radius:99px;padding:0 24px;width:100%;margin-top:auto}
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
@@ -36,8 +35,8 @@ nav [aria-pressed=true]{border-color:var(--ink)}
   <p id="when"></p>
   <h1 id="name"></h1>
   <svg id="dish" viewBox="0 0 300 300" role="img"></svg>
-  <section id="needs"><h2>You need</h2><ul id="components"></ul></section>
-  <p id="empty">No ideas here yet. Tell Claude a meal to add.</p>
+  <section id="needs"></section>
+  <p id="empty">No ideas here yet. Tell Claude what to add.</p>
   <button id="another">Another idea</button>
   <nav id="times" aria-label="Time of day"></nav>
 </main>
@@ -48,6 +47,35 @@ const $ = id => document.getElementById(id);
 const start = nextTime(new Date().getHours()) || { time: 'morning', day: 'today' };
 let time = start.time;
 let index = 0;
+
+// 'Porridge', 'Porridge and eggs', 'Porridge, eggs and toast'
+function title(meals) {
+  const names = meals.map((meal, i) => i ? meal.name.toLowerCase() : meal.name);
+  const last = names.pop();
+  return names.length ? `${names.join(', ')} and ${last}` : last;
+}
+
+// One meal and the list of what it needs.
+function needs(meal) {
+  const block = document.createElement('div');
+  const heading = document.createElement('h2');
+  const list = document.createElement('ul');
+  heading.textContent = `For the ${meal.name.toLowerCase()}`;
+  for (const component of meal.components) {
+    const item = document.createElement('li');
+    item.textContent = component;
+    list.append(item);
+  }
+  block.append(heading, list);
+  return block;
+}
+
+// Up to two dishes: one fills the picture, two sit diagonally on the table.
+function table(dishes) {
+  if (dishes.length < 2) return dishes.join('');
+  return `<g transform="translate(144 0) scale(.52)">${dishes[1]}</g>
+    <g transform="translate(0 74) scale(.75)">${dishes[0]}</g>`;
+}
 
 // Spreads small pieces evenly over a patch of the dish.
 function scatter(count, cx, cy, radius, draw) {
@@ -68,7 +96,7 @@ const DISHES = {
     ${scatter(9, 200, 132, 40, (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M-15 0Q-4-12 15 0Q-4 12-15 0Z" fill="#a5642c"/><path d="M-10 0H9" stroke="#7a441a" stroke-width="2"/></g>`)}
     ${scatter(38, 146, 214, 38, (x, y, a) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="2.8" fill="${a % 2 ? '#3b2a1c' : '#7d8f45'}" transform="rotate(${a} ${x} ${y})"/>`)}`,
   eggs: () => `
-    <circle cx="156" cy="160" r="136" fill="#d99c0c"/>
+    <circle cx="156" cy="160" r="136" fill="#5c0621"/>
     <circle cx="150" cy="150" r="138" fill="#2f6f8f"/><circle cx="150" cy="150" r="106" fill="#3f86a8"/>
     <path d="M62 128c-8-42 34-66 66-52 34-8 58 22 46 52 8 36-24 54-52 44-32 10-58-14-60-44Z" fill="#fff"/>
     <path d="M132 206c-10-34 18-60 48-54 30-10 58 14 50 44 6 32-24 48-48 40-24 8-46-8-50-30Z" fill="#fffaf0"/>
@@ -77,25 +105,21 @@ const DISHES = {
 };
 
 function show() {
-  const ideas = mealsFor(time);
-  const meal = ideas[index];
+  const ideas = ideasFor(time);
+  const idea = ideas[index];
+  const meals = idea ? mealsOf(idea) : [];
   const chosen = TIMES.find(t => t.id === time);
-  document.documentElement.dataset.meal = meal ? meal.id : 'none';
+  const dishes = meals.filter(meal => DISHES[meal.id]).map(meal => DISHES[meal.id]());
+  document.documentElement.dataset.meal = idea ? meals[0].id : 'none';
   $('when').textContent = time === start.time
     ? (start.day === 'today' ? 'Next up today' : 'Next up tomorrow')
     : 'Ideas for';
-  $('name').textContent = meal ? meal.name : chosen.name;
-  $('components').replaceChildren(...(meal ? meal.components : []).map(text => {
-    const item = document.createElement('li');
-    item.textContent = text;
-    return item;
-  }));
-  const picture = meal && DISHES[meal.id];
-  $('dish').innerHTML = picture ? picture() : '';
-  $('dish').setAttribute('aria-label', meal ? meal.name : '');
-  $('dish').toggleAttribute('hidden', !picture);
-  $('needs').hidden = !meal;
-  $('empty').hidden = Boolean(meal);
+  $('name').textContent = idea ? title(meals) : chosen.name;
+  $('needs').replaceChildren(...meals.map(needs));
+  $('dish').innerHTML = table(dishes);
+  $('dish').setAttribute('aria-label', idea ? title(meals) : '');
+  $('dish').toggleAttribute('hidden', !dishes.length);
+  $('empty').hidden = Boolean(idea);
   $('another').hidden = ideas.length < 2;
   for (const button of $('times').children) {
     button.setAttribute('aria-pressed', button.dataset.time === time);
@@ -109,7 +133,7 @@ for (const t of TIMES) {
   button.onclick = () => { time = t.id; index = 0; show(); };
   $('times').append(button);
 }
-$('another').onclick = () => { index = (index + 1) % mealsFor(time).length; show(); };
+$('another').onclick = () => { index = (index + 1) % ideasFor(time).length; show(); };
 show();
 }
 </script>

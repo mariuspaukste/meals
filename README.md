@@ -5,4 +5,4 @@ Suggests the next meal for the time of day and lists what it needs. This is a pr
 No build step:
 
 - `index.html` is the screen and the drawn dishes.
-- `meals.js` holds the meal list and picks the next time of day. Add a meal by adding an entry. Test it with `node meals.test.js`.
+- `meals.js` holds the meals and ideas, and picks the next time of day. `MEALS` says what each meal needs, and `IDEAS` says which meals go together and when. Test it with `node meals.test.js`.
