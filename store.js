@@ -1,4 +1,4 @@
-// Keeps the owner's meals, recipes and all pictures on this phone.
+// Keeps the owner's meals, recipes, stacks and shopping ticks on this phone.
 // Trap: Safari and the Home Screen app have separate storage, so they do not share meals.
 
 const OWN_KEY = 'meals.own';
@@ -26,26 +26,3 @@ function saveOwn(own, fromBackend = false) {
     return false;
   }
 }
-
-function openPictures() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('meals', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('pictures');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function pictureStore(mode, action) {
-  const db = await openPictures();
-  return new Promise((resolve, reject) => {
-    const change = db.transaction('pictures', mode);
-    const request = action(change.objectStore('pictures'));
-    change.oncomplete = () => { db.close(); resolve(request.result); };
-    change.onerror = change.onabort = () => { db.close(); reject(change.error); };
-  });
-}
-
-const loadPicture = key => pictureStore('readonly', store => store.get(key));
-const savePicture = (key, blob) => pictureStore('readwrite', store => store.put(blob, key));
-const deletePicture = key => pictureStore('readwrite', store => store.delete(key));

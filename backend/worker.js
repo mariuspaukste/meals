@@ -1,10 +1,10 @@
-// The backend: keeps one library of meals and pictures for everyone who has the key, and asks the AI for pictures and recipes.
+// The backend: keeps one library of meals for everyone who has the key, and asks the AI for recipes and looks.
 // Runs on Cloudflare Workers with D1 (database) and Workers AI. Set up: see README.md.
 // Every request needs the secret key. Without a long key set, the backend stays closed.
 
 const APP = 'https://mariuspaukste.github.io';
-const PICTURE_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 const TEXT_MODEL = '@cf/zai-org/glm-4.7-flash';
+const VERSION = 3;
 const SHORTEST_KEY = 32;
 const LONGEST_ITEM = 50_000; // letters in one meal with its recipe
 
@@ -21,6 +21,8 @@ const problem = (status, text) => json({ error: text }, status);
 
 export default {
   async fetch(request, env) {
+    // Open to all, to see which version runs. It tells nothing else.
+    if (new URL(request.url).pathname === '/version') return json({ version: VERSION });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEADERS });
     if ((env.SECRET_KEY || '').length < SHORTEST_KEY) return problem(500, 'SECRET_KEY is missing or too short');
     if (!await hasKey(request, env.SECRET_KEY)) return problem(401, 'wrong key');
@@ -32,7 +34,7 @@ export default {
       if (id && request.method === 'DELETE') return await deleteItem(id, env);
       switch (`${request.method} ${pathname}`) {
         case 'GET /library': return await readLibrary(env);
-        case 'POST /picture': return await picture(await request.json(), env);
+        case 'POST /write': return await answerRules(await request.json(), env);
         case 'POST /recipe': return await recipe(await request.json(), env);
         default: return problem(404, 'not found');
       }
@@ -55,7 +57,6 @@ const tablesMade = new WeakSet();
 async function makeTables(db) {
   if (tablesMade.has(db)) return;
   await db.prepare('CREATE TABLE IF NOT EXISTS library (id TEXT PRIMARY KEY, item TEXT NOT NULL)').run();
-  await db.prepare('CREATE TABLE IF NOT EXISTS pictures (key TEXT PRIMARY KEY, jpeg TEXT NOT NULL)').run();
   tablesMade.add(db);
 }
 
@@ -80,22 +81,10 @@ async function deleteItem(id, env) {
 
 const isText = (value, most) => typeof value === 'string' && value.trim() !== '' && value.length <= most;
 
-// Answers with base64 text, which the browser decodes.
-// Trap: the free plan gives 10 ms of processor time for a request. Decoding a picture here takes longer.
-async function picture({ key, text, style, redo }, env) {
-  if (!isText(key, 200) || !isText(text, 1000) || !isText(style, 500)) return problem(400, 'key, text and style are needed');
-  const kept = !redo && await env.DB.prepare('SELECT jpeg FROM pictures WHERE key = ?').bind(key).first();
-  let jpeg = kept?.jpeg;
-  if (!jpeg) {
-    const english = await write(env, 'Translate the food to English. Reply with the translation only.', text);
-    const drawn = await env.AI.run(PICTURE_MODEL, {
-      prompt: `${english || text}, ${style}`.slice(0, 2000),
-      seed: redo ? Math.floor(Math.random() * 1e6) : 7, // the same seed keeps pictures alike
-    });
-    jpeg = drawn.image;
-    await env.DB.prepare('INSERT OR REPLACE INTO pictures (key, jpeg) VALUES (?, ?)').bind(key, jpeg).run();
-  }
-  return new Response(jpeg, { headers: { ...HEADERS, 'Content-Type': 'text/plain' } });
+// Any rules may be sent, because only people with the key get here. The app uses it for looks.
+async function answerRules({ rules, text }, env) {
+  if (!isText(rules, 6000) || !isText(text, 2000)) return problem(400, 'rules and text are needed');
+  return json({ text: await write(env, rules, text) });
 }
 
 const RECIPE_RULES = `Ты пишешь простые домашние рецепты на русском языке.

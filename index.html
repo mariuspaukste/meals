@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Еда</title>
-<meta name="claude:search" content="A small meal idea app for a phone, in Russian. It keeps three stacks of meals, for morning, midday and evening, with no dates. The top one is next: it shows a picture, the components and the steps. A cooked meal goes to the bottom, leaves the stack or is dragged to any place, and a library holds all meals. It starts with a breakfast of porridge and eggs, drawn as a bowl and a plate on a colour of its own for each time of day: yellow, green and pomegranate red. The person can add, change and delete their own meals, pictures of the meal and its components are generated, and each meal can have short cooking steps, typed or taken from a free online cookbook. Also called a meal planner or breakfast ideas app.">
+<meta name="claude:search" content="A small meal idea app for a phone, in Russian. It keeps three stacks of meals, for morning, midday and evening, with no dates. The top one is next: it shows a picture, the components and the steps. A cooked meal goes to the bottom, leaves the stack or is dragged to any place, and a library holds all meals. It starts with a breakfast of porridge and eggs, drawn as a bowl and a plate on a colour of its own for each time of day: yellow, green and pomegranate red. The person can add, change and delete their own meals, an AI describes how a meal looks and the app draws it and its components in one flat style, and each meal can have short cooking steps, typed or taken from a free online cookbook. Also called a meal planner or breakfast ideas app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#8c1237">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -32,9 +32,8 @@ p{margin:0}
 h2{font-size:17px;font-weight:700;margin:0 0 8px}
 ul{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 li{border:2px solid var(--ink);border-radius:24px;padding:6px 15px;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
-li:has(img){padding:3px 15px 3px 3px}
-li img{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover}
-#photo{display:block;width:min(100%,38vh,340px);min-width:200px;aspect-ratio:1;object-fit:cover;border-radius:32px;margin:14px auto}
+li:has(svg){padding:3px 15px 3px 3px}
+li svg{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover}
 #status{font-size:15px;margin-bottom:12px}
 .buttons{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
 .buttons button.main{background:var(--btn);color:var(--on)}
@@ -91,7 +90,6 @@ details p{margin-bottom:14px}
   <p id="when"></p>
   <h1 id="name"></h1>
   <svg id="dish" viewBox="0 0 300 300" role="img"></svg>
-  <img id="photo" alt="">
   <p id="status" role="status"></p>
   <section id="needs"></section>
   <p id="empty"></p>
@@ -111,7 +109,7 @@ details p{margin-bottom:14px}
     <label>Как готовить<textarea id="mealSteps" maxlength="6000" placeholder="Промыть гречку&#10;Варить 15 минут"></textarea><small>Можно оставить пустым. Каждый шаг с новой строки</small></label>
     <p id="problem" role="alert" hidden></p>
     <button id="save">Сохранить</button>
-    <div id="more"><button type="button" id="redraw">Новая картинка</button><button type="button" id="remove">Удалить</button></div>
+    <div id="more"><button type="button" id="redraw">Нарисовать заново</button><button type="button" id="remove">Удалить</button></div>
     <button type="button" id="cancel">Отмена</button>
     <small id="painter"></small>
   </form>
@@ -145,13 +143,14 @@ details p{margin-bottom:14px}
     <small>С этим ключом можно менять и удалять блюда. Давай его только тем, кому доверяешь.</small>
   </form>
 </dialog>
-<script src="meals.js?v=10"></script>
-<script src="stacks.js?v=10"></script>
-<script src="recipes.js?v=10"></script>
-<script src="library.js?v=10"></script>
-<script src="backend.js?v=10"></script>
-<script src="store.js?v=10"></script>
-<script src="pictures.js?v=10"></script>
+<script src="meals.js?v=11"></script>
+<script src="stacks.js?v=11"></script>
+<script src="recipes.js?v=11"></script>
+<script src="library.js?v=11"></script>
+<script src="backend.js?v=11"></script>
+<script src="store.js?v=11"></script>
+<script src="drawings.js?v=11"></script>
+<script src="looks.js?v=11"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -223,30 +222,12 @@ function needs(meal, _, meals) {
   head.append(heading, open);
   for (const component of meal.components) {
     const item = document.createElement('li');
+    item.innerHTML = iconOf(component);
     item.append(component);
-    usePicture(componentKey(component), picture => {
-      const image = new Image();
-      image.alt = '';
-      image.src = picture;
-      item.prepend(image);
-    });
     list.append(item);
   }
   block.append(head, list, ...stepsOf(meal));
   return block;
-}
-
-// Calls use with the picture's address when it has been drawn already.
-const addresses = new Map();
-async function usePicture(key, use) {
-  try {
-    if (!addresses.has(key)) {
-      const picture = await loadPicture(key);
-      if (!picture) return;
-      if (!addresses.has(key)) addresses.set(key, URL.createObjectURL(picture));
-    }
-    use(addresses.get(key));
-  } catch {} // no picture storage: the app works without pictures
 }
 
 // Up to two dishes: one fills the picture, two sit diagonally on the table.
@@ -256,36 +237,20 @@ function table(dishes) {
     <g transform="translate(0 74) scale(.75)">${dishes[0]}</g>`;
 }
 
-// Spreads small pieces evenly over a patch of the dish.
-function scatter(count, cx, cy, radius, draw) {
-  return Array.from({ length: count }, (_, i) => {
-    const angle = i * 2.4;
-    const r = radius * Math.sqrt((i + .5) / count);
-    return draw(cx + r * Math.cos(angle), cy + r * Math.sin(angle), i * 47 % 360);
-  }).join('');
-}
-
-const DISHES = {
-  porridge: () => `
-    <circle cx="156" cy="160" r="136" fill="#000" opacity=".22"/>
-    <circle cx="150" cy="150" r="138" fill="#2f6f8f"/><circle cx="150" cy="150" r="124" fill="#22566f"/>
-    <circle cx="150" cy="153" r="117" fill="#f3e2c0"/>
-    <path d="M60 130q35-32 75-12t70-8M70 190q40 24 85 4t70 6" fill="none" stroke="#dfc797" stroke-width="7" stroke-linecap="round"/>
-    ${scatter(24, 108, 112, 46, (x, y) => `<circle cx="${x}" cy="${y}" r="8" fill="#c4163f"/><circle cx="${x - 2}" cy="${y - 3}" r="2.4" fill="#ff9db0"/>`)}
-    ${scatter(9, 200, 132, 40, (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M-15 0Q-4-12 15 0Q-4 12-15 0Z" fill="#a5642c"/><path d="M-10 0H9" stroke="#7a441a" stroke-width="2"/></g>`)}
-    ${scatter(38, 146, 214, 38, (x, y, a) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="2.8" fill="${a % 2 ? '#3b2a1c' : '#7d8f45'}" transform="rotate(${a} ${x} ${y})"/>`)}`,
-  eggs: () => `
-    <circle cx="156" cy="160" r="136" fill="#000" opacity=".22"/>
-    <circle cx="150" cy="150" r="138" fill="#2f6f8f"/><circle cx="150" cy="150" r="106" fill="#3f86a8"/>
-    <path d="M62 128c-8-42 34-66 66-52 34-8 58 22 46 52 8 36-24 54-52 44-32 10-58-14-60-44Z" fill="#fff"/>
-    <path d="M132 206c-10-34 18-60 48-54 30-10 58 14 50 44 6 32-24 48-48 40-24 8-46-8-50-30Z" fill="#fffaf0"/>
-    <circle cx="118" cy="124" r="27" fill="#ffae00"/><ellipse cx="109" cy="114" rx="9" ry="6" fill="#ffe08a"/>
-    <circle cx="182" cy="196" r="25" fill="#ffae00"/><ellipse cx="174" cy="187" rx="8" ry="5" fill="#ffe08a"/>`,
-};
-
 const ideaOf = key => allIdeas().find(idea => ideaKey(idea) === key);
 const nameOf = key => title(mealsOf(ideaOf(key), allMeals()));
-const dishesOf = meals => meals.filter(meal => DISHES[meal.id]).map(meal => DISHES[meal.id]());
+// Looks may come from other people, so they are cleaned each time before drawing.
+const dishesOf = meals => meals.filter(meal => DISHES[meal.id] || meal.look)
+  .map(meal => DISHES[meal.id]?.() || drawDish(cleanLook(meal.look, meal.components)));
+
+// The drawing of a component from any meal that has it, or nothing.
+function iconOf(component) {
+  const same = name => String(name).toLowerCase() === component.toLowerCase();
+  const owner = allMeals().find(meal => meal.look?.items?.some(item => same(item.name)));
+  if (!owner) return '';
+  const item = cleanLook({ items: owner.look.items }, [component]).items[0];
+  return `<svg viewBox="0 0 100 100" aria-hidden="true">${drawIcon(item)}</svg>`;
+}
 
 function button(text, act, look = '') {
   const made = document.createElement('button');
@@ -322,15 +287,6 @@ function showCard(key) {
   $('dish').innerHTML = table(dishes);
   $('dish').setAttribute('aria-label', key ? title(meals) : '');
   $('dish').toggleAttribute('hidden', !dishes.length);
-  $('photo').hidden = true;
-  if (key && !dishes.length) {
-    usePicture(mealKey(meals[0]), picture => {
-      if ((opened || own.stacks[tab]?.[0]) !== key) return; // moved on while loading
-      $('photo').src = picture;
-      $('photo').alt = meals[0].name;
-      $('photo').hidden = false;
-    });
-  }
   $('empty').hidden = Boolean(key || !place);
   $('empty').textContent = 'Стопка пуста. Возьми блюдо из библиотеки или добавь новое.';
 }
@@ -393,15 +349,8 @@ function row(key) {
   const dishes = dishesOf(meals);
   const thumb = document.createElement('span');
   thumb.className = 'thumb';
-  open.append(thumb, title(meals)); // before usePicture, which may answer at once
-  if (dishes.length) thumb.innerHTML = `<svg viewBox="0 0 300 300" aria-hidden="true">${table(dishes)}</svg>`;
-  else usePicture(mealKey(meals[0]), picture => {
-    const image = new Image();
-    image.alt = '';
-    image.className = 'thumb';
-    image.src = picture;
-    thumb.replaceWith(image);
-  });
+  open.append(thumb, title(meals));
+  thumb.innerHTML = `<svg viewBox="0 0 300 300" aria-hidden="true">${table(dishes)}</svg>`;
   line.className = 'row';
   line.append(open);
   return line;
@@ -486,11 +435,19 @@ function drag(event, line, stack, from) {
   grip.onpointercancel = () => end(from);
 }
 
+// Keeps a new look, unless the meal was changed or deleted while the AI was thinking.
+function keepLook(meal, look) {
+  const now = own.meals.find(one => one.id === meal.id);
+  if (!now || now.components.join() !== meal.components.join()) return;
+  own.meals = own.meals.map(one => one === now ? { ...one, look } : one);
+  saveOwn(own);
+}
+
 function draw() {
-  drawMissing(() => connected() ? allMeals() : own.meals, (state, left, why) => {
+  findLooks(() => own.meals, keepLook, (state, left, why) => {
     $('status').textContent = {
-      drawing: `Рисую картинки, осталось: ${left}. Не закрывай приложение.`,
-      failed: `Не все картинки получились (${why}). Попробую снова, когда откроешь приложение.`,
+      drawing: `Рисую, осталось блюд: ${left}`,
+      failed: `Не всё нарисовано (${why}). Попробую снова, когда откроешь приложение.`,
       done: '',
     }[state];
     show();
@@ -511,8 +468,8 @@ function openForm(meal) {
   $('more').hidden = !meal;
   $('problem').hidden = true;
   $('painter').textContent = connected()
-    ? 'Картинки рисует ИИ на твоём бэкенде.'
-    : 'Картинки рисует нейросеть Pollinations.ai. Ей отправляются только название блюда и продукты.';
+    ? 'Как нарисовать блюдо, решает ИИ на твоём бэкенде.'
+    : 'Как нарисовать блюдо, решает ИИ Pollinations.ai. Ему отправляются только название и продукты.';
   $('editor').showModal();
 }
 
@@ -538,6 +495,9 @@ $('form').onsubmit = event => {
   const id = editing || 'own-' + Date.now() + '-' + Math.floor(Math.random() * 1e6);
   const added = newMeal(id, $('mealName').value, $('mealTime').value, $('mealComponents').value);
   if (!added) return complain('Напиши название и хотя бы один продукт.');
+  const old = own.meals.find(meal => meal.id === id);
+  const same = old && old.name === added.meal.name && old.components.join() === added.meal.components.join();
+  if (same && old.look) added.meal.look = old.look;
   const steps = ownSteps($('mealSteps').value);
   const recipes = { ...own.recipes, [id]: { steps, sources: own.recipes[id]?.sources || [] } };
   if (!steps.length) delete recipes[id];
@@ -723,12 +683,10 @@ $('remove').onclick = () => {
   go(tab);
 };
 
-$('redraw').onclick = async () => {
-  const key = mealKey(own.meals.find(meal => meal.id === editing));
+$('redraw').onclick = () => {
+  own.meals = own.meals.map(({ look, ...meal }) => meal.id === editing ? meal : { ...meal, ...(look && { look }) });
+  saveOwn(own);
   $('editor').close();
-  await deletePicture(key).catch(() => {});
-  addresses.delete(key);
-  redrawn.add(key);
   show();
   draw();
 };
@@ -744,7 +702,7 @@ for (const [id, name] of [...TIMES.map(time => [time.id, time.name]), [LIBRARY, 
   $('times').append(choice);
 }
 show();
-if (own.meals.length || connected()) draw();
+draw();
 sync().catch(() => {});
 }
 </script>

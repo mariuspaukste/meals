@@ -19,7 +19,6 @@ function fakeEnv(key = KEY) {
     AI: { run: async (model, input) => {
       if (env.broken) throw new Error('daily limit used');
       asked.push({ model, input });
-      if (model.includes('flux')) return { image: Buffer.from('picture' + asked.length).toString('base64') };
       return { choices: [{ message: { content: env.says } }] };
     } },
   };
@@ -36,7 +35,7 @@ let env = fakeEnv();
 for (const key of ['', 'wrong', KEY + 'k', KEY.slice(1)]) {
   assert.strictEqual((await call(env, 'GET', '/library', null, key)).status, 401, `opened with "${key}"`);
 }
-assert.strictEqual((await call(env, 'POST', '/picture', { key: 'a', text: 'a', style: 'a' }, '')).status, 401);
+assert.strictEqual((await call(env, 'POST', '/write', { rules: 'a', text: 'a' }, '')).status, 401);
 assert.strictEqual(env.asked.length, 0, 'no AI is used without the key');
 assert.strictEqual((await call(fakeEnv(''), 'GET', '/library', null, '')).status, 500, 'no key set: closed, not open');
 assert.strictEqual((await call(fakeEnv('short'), 'GET', '/library', null, 'short')).status, 500, 'a weak key is refused');
@@ -62,15 +61,12 @@ assert.strictEqual((await call(env, 'PUT', '/library/own-1', { ...soup, id: 'oth
 assert.strictEqual((await call(env, 'PUT', '/library/own-1', { ...soup, meal: 'x'.repeat(60000) })).status, 413);
 assert.strictEqual((await call(env, 'PUT', '/library/own-1', soup, '')).status, 401);
 
-// Pictures: drawn once, then taken from the database, and drawn again on request
-const wish = { key: 'component:грибы', text: 'Грибы', style: 'food photo' };
-const first = await call(env, 'POST', '/picture', wish);
-const bytes = await first.text();
-assert.strictEqual(atob(bytes).slice(0, 7), 'picture', 'sent as base64: decoding here would take too long for the free plan');
-const drawn = env.asked.length;
-assert.strictEqual(await (await call(env, 'POST', '/picture', wish)).text(), bytes);
-assert.strictEqual(env.asked.length, drawn, 'the second time no AI is used');
-assert.notStrictEqual(await (await call(env, 'POST', '/picture', { ...wish, redo: true })).text(), bytes);
+// Looks: the app sends the rules and gets the AI's text
+env.says = '{"vessel":"bowl"}';
+const wish = { rules: 'Describe', text: 'Суп' };
+assert.deepStrictEqual(await (await call(env, 'POST', '/write', wish)).json(), { text: '{"vessel":"bowl"}' });
+assert.strictEqual((await call(env, 'POST', '/write', { rules: 'Describe' })).status, 400);
+assert.deepStrictEqual(await (await call(env, 'GET', '/version', null, '')).json(), { version: 3 });
 
 // A recipe comes back as two clean lists, however the AI marks them
 const recipe = async () => call(env, 'POST', '/recipe', { name: 'Гречка' });
@@ -87,7 +83,7 @@ env.says = 'Не знаю такого блюда.';
 assert.strictEqual((await recipe()).status, 502, 'no lists, no recipe');
 assert.strictEqual((await call(env, 'POST', '/recipe', { name: '' })).status, 400);
 env.broken = true;
-const failed = await call(env, 'POST', '/picture', { ...wish, key: 'component:лук' });
+const failed = await call(env, 'POST', '/write', wish);
 assert.strictEqual(failed.status, 502);
 assert.deepStrictEqual(await failed.json(), { error: 'daily limit used' }, 'the reason is passed on');
 assert.strictEqual((await call(env, 'GET', '/nothing')).status, 404);

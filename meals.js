@@ -11,9 +11,21 @@ const TIMES = [
 
 const MEALS = [
   { id: 'porridge', name: 'Каша',
-    components: ['Овсянка', 'Молоко или вода', 'Орехи', 'Семечки', 'Гранат'] },
+    components: ['Овсянка', 'Молоко или вода', 'Орехи', 'Семечки', 'Гранат'],
+    look: { items: [
+      { name: 'Овсянка', shape: 'grain', color: '#d9b981' },
+      { name: 'Молоко или вода', shape: 'drop', color: '#ffffff' },
+      { name: 'Орехи', shape: 'leaf', color: '#a5642c' },
+      { name: 'Семечки', shape: 'seed', color: '#7d8f45' },
+      { name: 'Гранат', shape: 'ball', color: '#c4163f' },
+    ] } },
   { id: 'eggs', name: 'Яйца',
-    components: ['Яйца', 'Сливочное или растительное масло', 'Соль'] },
+    components: ['Яйца', 'Сливочное или растительное масло', 'Соль'],
+    look: { items: [
+      { name: 'Яйца', shape: 'egg', color: '#ffffff' },
+      { name: 'Сливочное или растительное масло', shape: 'drop', color: '#e8b93a' },
+      { name: 'Соль', shape: 'pile', color: '#ffffff' },
+    ] } },
 ];
 
 const IDEAS = [

@@ -1,4 +1,4 @@
-// Connects to the backend: shares the library, and asks its AI for pictures and recipes.
+// Connects to the backend: shares the library, and asks its AI for recipes and looks.
 // Without an address and a key everything stays in this browser.
 // The key is kept only in this browser and is sent only to the address the owner typed.
 
