@@ -1,6 +1,7 @@
 {
-  "name": "Meals",
-  "short_name": "Meals",
+  "lang": "ru",
+  "name": "Еда",
+  "short_name": "Еда",
   "id": "./",
   "start_url": "./",
   "scope": "./",

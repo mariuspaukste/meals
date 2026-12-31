@@ -1,40 +1,56 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Meals</title>
-<meta name="claude:search" content="A small meal idea app for a phone. It looks at the time of day, suggests what to eat next and lists the components each meal needs. The first idea is a breakfast of porridge and eggs together, drawn as a bowl and a plate on deep pomegranate red. Tabs switch between morning, midday and evening. Also called a meal planner or breakfast ideas app.">
+<title>Еда</title>
+<meta name="claude:search" content="A small meal idea app for a phone, in Russian. It looks at the time of day, suggests what to eat next and lists the components each meal needs. It starts with a breakfast of porridge and eggs, drawn as a bowl and a plate on deep pomegranate red. The person can add, change and delete their own meals, and pictures of the meal and its components are generated. Also called a meal planner or breakfast ideas app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#8c1237">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Meals">
+<meta name="apple-mobile-web-app-title" content="Еда">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap">
 <style>
 :root{--bg:#8c1237;--ink:#fff;--btn:#fff;--on:#6d0a28}
 :root[data-meal=none]{--bg:#2d4a3a;--ink:#fff;--btn:#fff;--on:#2d4a3a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Fredoka,ui-rounded,system-ui,sans-serif;transition:background .35s}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.45 Nunito,ui-rounded,system-ui,sans-serif;transition:background .35s}
 button{font:inherit;color:inherit;border:0;background:none;min-height:48px;cursor:pointer}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 main{min-height:100%;max-width:520px;margin:auto;padding:20px 20px 16px;display:flex;flex-direction:column}
-h1{font-size:40px;line-height:1.05;font-weight:600;margin:2px 0 0}
+h1{font-size:40px;line-height:1.05;font-weight:800;overflow-wrap:anywhere;margin:2px 0 0}
 p{margin:0}
 #dish{display:block;width:min(100%,32vh,340px);min-width:200px;margin:10px auto}
-h2{font-size:17px;font-weight:500;margin:0 0 8px}
+h2{font-size:17px;font-weight:700;margin:0 0 8px}
 ul{list-style:none;margin:0 0 16px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-li{border:2px solid var(--ink);border-radius:99px;padding:6px 15px}
-#another{background:var(--btn);color:var(--on);border-radius:99px;padding:0 24px;width:100%;margin-top:auto}
+li{border:2px solid var(--ink);border-radius:24px;padding:6px 15px;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}
+li:has(img){padding:3px 15px 3px 3px}
+li img{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover}
+#photo{display:block;width:min(100%,38vh,340px);min-width:200px;aspect-ratio:1;object-fit:cover;border-radius:32px;margin:14px auto}
+#status{font-size:15px;margin-bottom:12px}
+#actions{display:flex;gap:10px;margin-top:auto}
+#actions button{flex:1;border:2px solid var(--ink);border-radius:99px;padding:0 14px}
+#actions #another,#save{background:var(--btn);color:var(--on);border-radius:99px;padding:0 24px}
 nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
 nav button{border-bottom:3px solid transparent}
 nav [aria-pressed=true]{border-color:var(--ink)}
 #empty{margin:auto 0}
+dialog{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
+form{max-width:520px;margin:auto;padding:20px;display:grid;gap:18px}
+label{display:grid;gap:6px}
+input,textarea,select{font:inherit;width:100%;min-height:48px;padding:10px 14px;border:0;border-radius:16px;background:#fff;color:#2b0a16}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #ffc936}
+textarea{min-height:130px;resize:vertical}
+form small{font-size:14px;line-height:1.4}
+#problem{background:#ffc936;color:#33200a;border-radius:16px;padding:10px 14px}
+#more{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#more button,#cancel{border:2px solid var(--ink);border-radius:99px;padding:0 10px}
 </style>
 </head>
 <body>
@@ -42,39 +58,83 @@ nav [aria-pressed=true]{border-color:var(--ink)}
   <p id="when"></p>
   <h1 id="name"></h1>
   <svg id="dish" viewBox="0 0 300 300" role="img"></svg>
+  <img id="photo" alt="">
+  <p id="status" role="status"></p>
   <section id="needs"></section>
-  <p id="empty">No ideas here yet. Tell Claude what to add.</p>
-  <button id="another">Another idea</button>
-  <nav id="times" aria-label="Time of day"></nav>
+  <p id="empty">Здесь пока нет идей. Добавь своё блюдо.</p>
+  <div id="actions">
+    <button id="change">Изменить</button>
+    <button id="add">Добавить</button>
+    <button id="another">Другая идея</button>
+  </div>
+  <nav id="times" aria-label="Время дня"></nav>
 </main>
+<dialog id="editor" aria-labelledby="formTitle">
+  <form id="form">
+    <h1 id="formTitle"></h1>
+    <label>Название<input id="mealName" maxlength="80" autocomplete="off" placeholder="Гречка с грибами"></label>
+    <label>Когда<select id="mealTime"></select></label>
+    <label>Что нужно<textarea id="mealComponents" maxlength="600" placeholder="Гречка, грибы, лук"></textarea><small>Через запятую или с новой строки</small></label>
+    <p id="problem" role="alert" hidden></p>
+    <button id="save">Сохранить</button>
+    <div id="more"><button type="button" id="redraw">Новая картинка</button><button type="button" id="remove">Удалить</button></div>
+    <button type="button" id="cancel">Отмена</button>
+    <small>Картинки рисует нейросеть Pollinations.ai. Ей отправляются только название блюда и продукты.</small>
+  </form>
+</dialog>
 <script src="meals.js"></script>
+<script src="store.js"></script>
+<script src="pictures.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
-const start = nextTime(new Date().getHours()) || { time: 'morning', day: 'today' };
-let time = start.time;
+const own = loadOwn();
+const allMeals = () => [...MEALS, ...own.meals];
+const allIdeas = () => [...IDEAS, ...own.ideas];
+const next = () => nextTime(new Date().getHours(), allIdeas());
+let time = next().time;
 let index = 0;
+let editing = null; // id of the meal in the form, or null for a new one
 
-// 'Porridge', 'Porridge and eggs', 'Porridge, eggs and toast'
+// 'Каша', 'Каша и яйца', 'Каша, яйца и тост'
 function title(meals) {
   const names = meals.map((meal, i) => i ? meal.name.toLowerCase() : meal.name);
   const last = names.pop();
-  return names.length ? `${names.join(', ')} and ${last}` : last;
+  return names.length ? `${names.join(', ')} и ${last}` : last;
 }
 
 // One meal and the list of what it needs.
-function needs(meal) {
+function needs(meal, _, meals) {
   const block = document.createElement('div');
   const heading = document.createElement('h2');
   const list = document.createElement('ul');
-  heading.textContent = `For the ${meal.name.toLowerCase()}`;
+  heading.textContent = meals.length > 1 ? meal.name : 'Что нужно';
   for (const component of meal.components) {
     const item = document.createElement('li');
-    item.textContent = component;
+    item.append(component);
+    usePicture(componentKey(component), picture => {
+      const image = new Image();
+      image.alt = '';
+      image.src = picture;
+      item.prepend(image);
+    });
     list.append(item);
   }
   block.append(heading, list);
   return block;
+}
+
+// Calls use with the picture's address when it has been drawn already.
+const addresses = new Map();
+async function usePicture(key, use) {
+  try {
+    if (!addresses.has(key)) {
+      const picture = await loadPicture(key);
+      if (!picture) return;
+      if (!addresses.has(key)) addresses.set(key, URL.createObjectURL(picture));
+    }
+    use(addresses.get(key));
+  } catch {} // no picture storage: the app works without pictures
 }
 
 // Up to two dishes: one fills the picture, two sit diagonally on the table.
@@ -112,26 +172,116 @@ const DISHES = {
 };
 
 function show() {
-  const ideas = ideasFor(time);
+  const ideas = ideasFor(time, allIdeas());
   const idea = ideas[index];
-  const meals = idea ? mealsOf(idea) : [];
+  const meals = idea ? mealsOf(idea, allMeals()) : [];
   const chosen = TIMES.find(t => t.id === time);
   const dishes = meals.filter(meal => DISHES[meal.id]).map(meal => DISHES[meal.id]());
+  const upcoming = next();
   document.documentElement.dataset.meal = idea ? meals[0].id : 'none';
-  $('when').textContent = time === start.time
-    ? (start.day === 'today' ? 'Next up today' : 'Next up tomorrow')
-    : 'Ideas for';
+  $('when').textContent = time === upcoming.time
+    ? `${upcoming.day === 'today' ? 'Сегодня' : 'Завтра'} ${chosen.when}`
+    : 'Идеи на время';
   $('name').textContent = idea ? title(meals) : chosen.name;
   $('needs').replaceChildren(...meals.map(needs));
   $('dish').innerHTML = table(dishes);
   $('dish').setAttribute('aria-label', idea ? title(meals) : '');
   $('dish').toggleAttribute('hidden', !dishes.length);
+  $('photo').hidden = true;
+  if (idea && !dishes.length) {
+    usePicture(mealKey(meals[0]), picture => {
+      if (ideasFor(time, allIdeas())[index] !== idea) return; // moved on while loading
+      $('photo').src = picture;
+      $('photo').alt = meals[0].name;
+      $('photo').hidden = false;
+    });
+  }
   $('empty').hidden = Boolean(idea);
   $('another').hidden = ideas.length < 2;
+  $('change').hidden = !own.meals.includes(meals[0]);
   for (const button of $('times').children) {
     button.setAttribute('aria-pressed', button.dataset.time === time);
   }
 }
+
+function draw() {
+  drawMissing(() => own.meals, (state, left) => {
+    $('status').textContent = {
+      drawing: `Рисую картинки, осталось: ${left}. Не закрывай приложение.`,
+      failed: 'Не все картинки получились. Попробую снова, когда откроешь приложение.',
+      done: '',
+    }[state];
+    show();
+  });
+}
+
+function openForm(meal) {
+  editing = meal ? meal.id : null;
+  $('formTitle').textContent = meal ? 'Изменить блюдо' : 'Новое блюдо';
+  $('mealName').value = meal ? meal.name : '';
+  $('mealTime').value = time;
+  $('mealComponents').value = meal ? meal.components.join('\n') : '';
+  $('more').hidden = !meal;
+  $('problem').hidden = true;
+  $('editor').showModal();
+}
+
+function complain(text) {
+  $('problem').textContent = text;
+  $('problem').hidden = false;
+}
+
+// Puts changed lists in place, or keeps the old ones when the phone refuses to save.
+function keep(meals, ideas) {
+  if (!saveOwn({ meals, ideas })) {
+    complain('Не получилось сохранить на этом телефоне.');
+    return false;
+  }
+  own.meals = meals;
+  own.ideas = ideas;
+  $('editor').close();
+  return true;
+}
+
+$('form').onsubmit = event => {
+  event.preventDefault();
+  const id = editing || 'own-' + Date.now();
+  const added = newMeal(id, $('mealName').value, $('mealTime').value, $('mealComponents').value);
+  if (!added) return complain('Напиши название и хотя бы один продукт.');
+  const put = (list, isOld, item) => list.some(isOld) ? list.map(old => isOld(old) ? item : old) : [...list, item];
+  if (!keep(put(own.meals, meal => meal.id === id, added.meal), put(own.ideas, idea => idea.meals[0] === id, added.idea))) return;
+  time = added.idea.time;
+  index = ideasFor(time, allIdeas()).findIndex(idea => idea.meals[0] === id);
+  show();
+  draw();
+};
+
+let sure = false;
+$('remove').onclick = () => {
+  if (!sure) {
+    sure = true;
+    $('remove').textContent = 'Точно удалить?';
+    return;
+  }
+  if (!keep(own.meals.filter(meal => meal.id !== editing), own.ideas.filter(idea => idea.meals[0] !== editing))) return;
+  index = 0;
+  show();
+};
+
+$('redraw').onclick = async () => {
+  const key = mealKey(own.meals.find(meal => meal.id === editing));
+  $('editor').close();
+  await deletePicture(key).catch(() => {});
+  addresses.delete(key);
+  show();
+  draw();
+};
+
+$('editor').onclose = () => { sure = false; $('remove').textContent = 'Удалить'; };
+$('cancel').onclick = () => $('editor').close();
+$('add').onclick = () => openForm(null);
+$('change').onclick = () => openForm(mealsOf(ideasFor(time, allIdeas())[index], allMeals())[0]);
+$('mealTime').append(...TIMES.map(t => new Option(t.name, t.id)));
 
 for (const t of TIMES) {
   const button = document.createElement('button');
@@ -140,8 +290,9 @@ for (const t of TIMES) {
   button.onclick = () => { time = t.id; index = 0; show(); };
   $('times').append(button);
 }
-$('another').onclick = () => { index = (index + 1) % ideasFor(time).length; show(); };
+$('another').onclick = () => { index = (index + 1) % ideasFor(time, allIdeas()).length; show(); };
 show();
+if (own.meals.length) draw();
 }
 </script>
 </body>
