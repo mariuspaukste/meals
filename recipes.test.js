@@ -32,4 +32,18 @@ assert.deepStrictEqual(parseRecipe('Рецепт:Лепёшки', text), {
 });
 assert.strictEqual(parseRecipe('Рецепт:Борщ', '== История ==\nСтарый суп.'), null, 'pages without steps are skipped');
 
+// Real pages name and nest their headings in different ways
+const parts = (needs, cook) => parseRecipe('Рецепт:Чир', `${needs}\n* мука\n* соль;\n\n${cook}\n# Всыпать муку в молоко.\n# Посолить.\n== Ссылки ==\n* сайт`);
+for (const [needs, cook] of [
+  ['==Список продуктов==', '==Приготовление=='],
+  ['== Чир 1 ==\n=== Состав ===', '=== Приготовление ==='],
+  ['=== Ингредиенты: ===', '=== Приготовление: ==='],
+  ["== Приготовление ==\n'''Ингредиенты на две порции:'''", "'''Время приготовления:''' 25 минут.\n\n'''<i>Способ приготовления </i>:'''\n\nПравила такие:"],
+]) {
+  const recipe = parts(needs, cook);
+  assert(recipe, `not read: ${needs}`);
+  assert.deepStrictEqual(recipe.components, ['мука', 'соль'], needs);
+  assert.deepStrictEqual(recipe.steps, ['Всыпать муку в молоко.', 'Посолить.'], needs);
+}
+
 console.log('All checks passed');

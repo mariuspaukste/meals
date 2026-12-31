@@ -36,16 +36,38 @@ function plainText(wikitext) {
     .replace(/&nbsp;|[ \t]+/g, ' ');
 }
 
-// The lines between a heading and the next heading of the same level.
-function section(wikitext, name) {
-  const found = wikitext.match(new RegExp(`(?:^|\\n)==\\s*(?:${name})\\s*==([\\s\\S]*?)(?=\\n==[^=]|$)`));
-  return found ? plainText(found[1]).split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('=')) : [];
+const NEEDS = /^(Ингредиенты|Состав|Продукты|Список продуктов)/i;
+const COOKING = /^(Приготовление|Способ приготовления)/i;
+
+// Every line with its heading level: 2 for == a ==, 3 for === a ===, 5 for a bold line, 0 for text.
+function readLines(wikitext) {
+  return wikitext.replace(/<ref[^>]*\/>|<ref[\s\S]*?<\/ref>|<[^>]+>/g, '').split('\n').map(line => {
+    const heading = line.match(/^(={2,4})\s*(.*?)\s*=+\s*$/);
+    if (heading) return { level: heading[1].length, text: plainText(heading[2]).trim() };
+    const bold = line.match(/^\s*'''([^']+)'''\s*:?\s*$/);
+    if (bold) return { level: 5, text: bold[1].trim() };
+    return { level: 0, text: plainText(line).trim() };
+  });
+}
+
+// The lines under the first matching heading after start, up to a heading that is not below it.
+function section(lines, name, start = 0) {
+  const at = lines.findIndex((line, i) => i >= start && line.level && name.test(line.text));
+  if (at < 0) return { at, texts: [] };
+  const rest = lines.slice(at + 1);
+  const end = rest.findIndex(line => line.level && line.level <= lines[at].level);
+  const inside = end < 0 ? rest : rest.slice(0, end);
+  return { at, texts: inside.filter(line => !line.level && line.text).map(line => line.text) };
 }
 
 function parseRecipe(title, wikitext) {
-  const unmark = line => line.replace(/^[*#:;\s]+/, '');
-  const components = section(wikitext, 'Ингредиенты').filter(line => line.startsWith('*')).map(unmark).filter(Boolean);
-  const steps = section(wikitext, 'Приготовление|Способ приготовления').map(unmark).filter(Boolean).flatMap(shortSteps);
+  const unmark = text => text.replace(/^[*#:;\s]+/, '').replace(/;$/, '');
+  const lines = readLines(wikitext);
+  const needs = section(lines, NEEDS);
+  if (needs.at < 0) return null;
+  const components = needs.texts.filter(text => text.startsWith('*')).map(unmark).filter(Boolean);
+  const steps = section(lines, COOKING, needs.at).texts
+    .filter(text => !text.endsWith(':')).map(unmark).filter(Boolean).flatMap(shortSteps);
   if (!components.length || !steps.length) return null;
   return {
     title: title.replace('Рецепт:', ''),
@@ -57,7 +79,7 @@ function parseRecipe(title, wikitext) {
 
 async function searchWikibooks(words) {
   const query = new URLSearchParams({
-    action: 'query', generator: 'search', gsrsearch: words, gsrnamespace: 104, gsrlimit: 20,
+    action: 'query', generator: 'search', gsrsearch: `${words} insource:"Приготовление"`, gsrnamespace: 104, gsrlimit: 20,
     prop: 'revisions', rvprop: 'content', rvslots: 'main', format: 'json', formatversion: 2, origin: '*',
   });
   const answer = await fetch(`${WIKIBOOKS}/w/api.php?${query}`);
