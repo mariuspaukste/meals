@@ -1,12 +1,12 @@
 // The meals, the ideas that combine them, and the rules for showing and adding them.
 // A meal is one thing you make. An idea is what you eat together at one time of day.
 // Meals added in the app are kept on the phone in the same shape: see store.js.
-// Trap: a time of day may have no ideas yet, so nextTime skips empty ones.
+// Trap: ideaKey is saved in the stacks, so never change the id of a meal.
 
 const TIMES = [
-  { id: 'morning', name: 'Утро', when: 'утром', until: 11 },
-  { id: 'midday', name: 'День', when: 'днём', until: 16 },
-  { id: 'evening', name: 'Вечер', when: 'вечером', until: 22 },
+  { id: 'morning', name: 'Утро', until: 11 },
+  { id: 'midday', name: 'День', until: 16 },
+  { id: 'evening', name: 'Вечер', until: 22 },
 ];
 
 const MEALS = [
@@ -20,22 +20,14 @@ const IDEAS = [
   { time: 'morning', meals: ['porridge', 'eggs'] },
 ];
 
-function ideasFor(time, ideas = IDEAS) {
-  return ideas.filter(idea => idea.time === time);
+// The name an idea has in a stack.
+function ideaKey(idea) {
+  return idea.meals.join('+');
 }
 
 // The full meals of an idea, in the order the idea lists them.
 function mealsOf(idea, meals = MEALS) {
   return idea.meals.map(id => meals.find(meal => meal.id === id)).filter(Boolean);
-}
-
-// The next time of day that has an idea, and whether it is today or tomorrow.
-function nextTime(hour, ideas = IDEAS) {
-  const hasIdeas = time => ideasFor(time.id, ideas).length > 0;
-  const today = TIMES.find(time => hour < time.until && hasIdeas(time));
-  if (today) return { time: today.id, day: 'today' };
-  const tomorrow = TIMES.find(hasIdeas);
-  return tomorrow ? { time: tomorrow.id, day: 'tomorrow' } : null;
 }
 
 function capitalize(text) {
@@ -59,5 +51,5 @@ function newMeal(id, name, time, componentsText) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { TIMES, MEALS, IDEAS, ideasFor, mealsOf, nextTime, splitComponents, newMeal };
+  module.exports = { TIMES, MEALS, IDEAS, ideaKey, mealsOf, splitComponents, newMeal };
 }

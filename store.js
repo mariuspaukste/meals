@@ -6,9 +6,9 @@ const OWN_KEY = 'meals.own';
 function loadOwn() {
   try {
     const own = JSON.parse(localStorage.getItem(OWN_KEY));
-    if (own && Array.isArray(own.meals) && Array.isArray(own.ideas)) return { recipes: {}, ...own };
+    if (own && Array.isArray(own.meals) && Array.isArray(own.ideas)) return { recipes: {}, bought: [], ...own };
   } catch {}
-  return { meals: [], ideas: [], recipes: {} };
+  return { meals: [], ideas: [], recipes: {}, bought: [] };
 }
 
 // Returns false when the phone refuses to save.

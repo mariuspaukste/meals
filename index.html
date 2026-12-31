@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Еда</title>
-<meta name="claude:search" content="A small meal idea app for a phone, in Russian. It looks at the time of day, suggests what to eat next and lists the components each meal needs. It starts with a breakfast of porridge and eggs, drawn as a bowl and a plate on deep pomegranate red. The person can add, change and delete their own meals, pictures of the meal and its components are generated, and each meal can have short cooking steps, typed or taken from a free online cookbook. Also called a meal planner or breakfast ideas app.">
+<meta name="claude:search" content="A small meal idea app for a phone, in Russian. It keeps three stacks of meals, for morning, midday and evening, with no dates. The top one is next: it shows a picture, the components and the steps. A cooked meal goes to the bottom, leaves the stack or is dragged to any place, and a library holds all meals. It starts with a breakfast of porridge and eggs, drawn as a bowl and a plate on deep pomegranate red. The person can add, change and delete their own meals, pictures of the meal and its components are generated, and each meal can have short cooking steps, typed or taken from a free online cookbook. Also called a meal planner or breakfast ideas app.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#8c1237">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -34,11 +34,23 @@ li:has(img){padding:3px 15px 3px 3px}
 li img{flex:none;width:40px;height:40px;border-radius:50%;object-fit:cover}
 #photo{display:block;width:min(100%,38vh,340px);min-width:200px;aspect-ratio:1;object-fit:cover;border-radius:32px;margin:14px auto}
 #status{font-size:15px;margin-bottom:12px}
-#actions{display:flex;gap:10px;margin-top:auto}
-#actions button{flex:1 1 auto;border:2px solid var(--ink);border-radius:99px;padding:0 6px;font-size:16px;white-space:nowrap}
-#actions #another{background:var(--btn);color:var(--on);border-radius:99px;padding:0 24px}
-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}
-nav button{border-bottom:3px solid transparent}
+.buttons{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.buttons button.main{background:var(--btn);color:var(--on)}
+#back{align-self:start;text-decoration:underline;text-underline-offset:4px}
+label.buy{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid #ffffff40;line-height:1.25}
+.buy input{flex:none;width:26px;height:26px;min-height:0;accent-color:#ffc936}
+.buy small{display:block;font-size:14px;opacity:.85}
+.buy:has(:checked) span{text-decoration:line-through;opacity:.65}
+#list h2{margin:12px 0 8px}
+.row{display:flex;align-items:center;gap:10px;height:64px;margin-bottom:8px;border-radius:20px;background:#ffffff1f;padding-right:4px;position:relative}
+.row.held{z-index:1;background:var(--btn);color:var(--on)}
+.row .open{flex:1;height:64px;display:flex;align-items:center;gap:12px;text-align:left;line-height:1.2;padding:0 0 0 8px;overflow:hidden}
+.row .thumb{flex:none;width:48px;height:48px;border-radius:14px;object-fit:cover}
+.row .grip,.row .out{flex:none;width:44px;height:56px;font-size:24px}
+.row .grip{touch-action:none;cursor:grab}
+.buttons button{flex:1 1 auto;border:2px solid var(--ink);border-radius:99px;padding:0 6px;font-size:16px;white-space:nowrap}
+nav{display:grid;grid-template-columns:1fr 1fr 1fr 1.6fr;margin-top:12px;position:sticky;bottom:0;background:var(--bg);padding-bottom:6px}
+nav button{font-size:16px;border-bottom:3px solid transparent}
 nav [aria-pressed=true]{border-color:var(--ink)}
 #empty{margin:auto 0}
 dialog{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
@@ -72,25 +84,24 @@ details p{margin-bottom:14px}
 </head>
 <body>
 <main>
+  <button id="back">← Назад</button>
   <p id="when"></p>
   <h1 id="name"></h1>
   <svg id="dish" viewBox="0 0 300 300" role="img"></svg>
   <img id="photo" alt="">
   <p id="status" role="status"></p>
   <section id="needs"></section>
-  <p id="empty">Здесь пока нет идей. Добавь своё блюдо.</p>
-  <div id="actions">
-    <button id="change">Изменить</button>
-    <button id="add">Добавить</button>
-    <button id="another">Ещё идея</button>
-  </div>
-  <nav id="times" aria-label="Время дня"></nav>
+  <p id="empty"></p>
+  <div id="done" class="buttons"></div>
+  <div id="actions" class="buttons"></div>
+  <section id="list"></section>
+  <nav id="times" aria-label="Стопки и библиотека"></nav>
 </main>
 <dialog id="editor" aria-labelledby="formTitle">
   <form id="form">
     <h1 id="formTitle"></h1>
     <label>Название<input id="mealName" maxlength="80" autocomplete="off" placeholder="Гречка с грибами"></label>
-    <label>Когда<select id="mealTime"></select></label>
+    <label id="when2">В какую стопку<select id="mealTime"></select></label>
     <label>Что нужно<textarea id="mealComponents" maxlength="600" placeholder="Гречка, грибы, лук"></textarea><small>Через запятую или с новой строки</small></label>
     <p id="problem" role="alert" hidden></p>
     <button id="save">Сохранить</button>
@@ -111,19 +122,23 @@ details p{margin-bottom:14px}
     <small>Рецепты из Викиучебников, лицензия CC BY-SA. Туда отправляются только название блюда и продукты.</small>
   </form>
 </dialog>
-<script src="meals.js?v=4"></script>
-<script src="recipes.js?v=4"></script>
-<script src="store.js?v=4"></script>
-<script src="pictures.js?v=4"></script>
+<script src="meals.js?v=7"></script>
+<script src="stacks.js?v=7"></script>
+<script src="recipes.js?v=7"></script>
+<script src="store.js?v=7"></script>
+<script src="pictures.js?v=7"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const own = loadOwn();
 const allMeals = () => [...MEALS, ...own.meals];
 const allIdeas = () => [...IDEAS, ...own.ideas];
-const next = () => nextTime(new Date().getHours(), allIdeas());
-let time = next().time;
-let index = 0;
+own.stacks = keepKnown(own.stacks || startStacks(allIdeas()), allIdeas().map(ideaKey));
+const LIBRARY = 'library';
+const SHOPPING = 'shopping';
+let tab = nextStack(new Date().getHours(), own.stacks); // a time of day, LIBRARY or SHOPPING
+let opened = null;  // key of the idea opened from a list, or null
+let holding = false; // a row is being dragged
 let editing = null; // id of the meal in the form, or null for a new one
 
 // 'Каша', 'Каша и яйца', 'Каша, яйца и тост'
@@ -243,37 +258,206 @@ const DISHES = {
     <circle cx="182" cy="196" r="25" fill="#ffae00"/><ellipse cx="174" cy="187" rx="8" ry="5" fill="#ffe08a"/>`,
 };
 
+const ideaOf = key => allIdeas().find(idea => ideaKey(idea) === key);
+const nameOf = key => title(mealsOf(ideaOf(key), allMeals()));
+const dishesOf = meals => meals.filter(meal => DISHES[meal.id]).map(meal => DISHES[meal.id]());
+
+function button(text, act, look = '') {
+  const made = document.createElement('button');
+  made.textContent = text;
+  made.className = look;
+  made.onclick = act;
+  return made;
+}
+
 function show() {
-  const ideas = ideasFor(time, allIdeas());
-  const idea = ideas[index];
-  const meals = idea ? mealsOf(idea, allMeals()) : [];
-  const chosen = TIMES.find(t => t.id === time);
-  const dishes = meals.filter(meal => DISHES[meal.id]).map(meal => DISHES[meal.id]());
-  const upcoming = next();
-  document.documentElement.dataset.meal = idea ? meals[0].id : 'none';
-  $('when').textContent = time === upcoming.time
-    ? `${upcoming.day === 'today' ? 'Сегодня' : 'Завтра'} ${chosen.when}`
-    : 'Идеи на время';
-  $('name').textContent = idea ? title(meals) : chosen.name;
+  if (holding) return; // redrawing now would lose the dragged row
+  const stack = own.stacks[tab];
+  const key = opened || stack?.[0];
+  $('back').hidden = !opened;
+  showCard(key);
+  $('done').replaceChildren(...(stack && key && !opened ? doneButtons(stack) : []));
+  $('actions').replaceChildren(...cardButtons(key));
+  $('list').replaceChildren(...(opened ? [] : stack ? stackRows(stack) : tab === SHOPPING ? shoppingRows() : libraryRows()));
+  for (const button of $('times').children) {
+    button.setAttribute('aria-pressed', button.dataset.tab === tab);
+  }
+}
+
+// The picture, components and steps of one idea, or an empty page.
+function showCard(key) {
+  const meals = key ? mealsOf(ideaOf(key), allMeals()) : [];
+  const dishes = dishesOf(meals);
+  const place = TIMES.find(time => time.id === tab);
+  document.documentElement.dataset.meal = key || !place ? 'some' : 'none';
+  $('when').textContent = opened ? '' : place ? (key ? `${place.name}: следующее блюдо` : 'Стопка') : tab === SHOPPING ? 'Для всех трёх стопок' : 'Все блюда';
+  $('name').textContent = key ? title(meals) : place ? place.name : tab === SHOPPING ? 'Покупки' : 'Библиотека';
   $('needs').replaceChildren(...meals.map(needs));
   $('dish').innerHTML = table(dishes);
-  $('dish').setAttribute('aria-label', idea ? title(meals) : '');
+  $('dish').setAttribute('aria-label', key ? title(meals) : '');
   $('dish').toggleAttribute('hidden', !dishes.length);
   $('photo').hidden = true;
-  if (idea && !dishes.length) {
+  if (key && !dishes.length) {
     usePicture(mealKey(meals[0]), picture => {
-      if (ideasFor(time, allIdeas())[index] !== idea) return; // moved on while loading
+      if ((opened || own.stacks[tab]?.[0]) !== key) return; // moved on while loading
       $('photo').src = picture;
       $('photo').alt = meals[0].name;
       $('photo').hidden = false;
     });
   }
-  $('empty').hidden = Boolean(idea);
-  $('another').hidden = ideas.length < 2;
-  $('change').hidden = !own.meals.includes(meals[0]);
-  for (const button of $('times').children) {
-    button.setAttribute('aria-pressed', button.dataset.time === time);
+  $('empty').hidden = Boolean(key || !place);
+  $('empty').textContent = 'Стопка пуста. Возьми блюдо из библиотеки или добавь новое.';
+}
+
+function doneButtons(stack) {
+  const label = document.createElement('h2');
+  label.textContent = 'Приготовлено?';
+  label.style.cssText = 'width:100%;margin:8px 0 0';
+  const buttons = [button('Убрать', () => setStack(drop(stack, 0)))];
+  if (stack.length > 1) buttons.unshift(button('Вниз стопки', () => setStack(move(stack, 0, stack.length)), 'main'));
+  return [label, ...buttons];
+}
+
+function cardButtons(key) {
+  if (opened) {
+    const label = document.createElement('h2');
+    label.textContent = 'Положить в стопку';
+    label.style.cssText = 'width:100%;margin:8px 0 0';
+    const buttons = [label, ...TIMES.map(time => button(time.name, () => {
+      if (!setStack([...own.stacks[time.id], key], time.id)) return;
+      tab = time.id;
+      opened = null;
+      show();
+      scrollTo(0, 0);
+    }, 'main'))];
+    const mine = own.meals.find(meal => meal.id === key);
+    return mine ? [...buttons, button('Изменить блюдо', () => openForm(mine))] : buttons;
   }
+  if (tab === SHOPPING) {
+    return [button('Снять отметки', () => { own.bought = []; saveOwn(own); show(); }), button('Готово', () => go(nextStack(new Date().getHours(), own.stacks)), 'main')];
+  }
+  const shop = button('Список покупок', () => go(SHOPPING));
+  if (key) return [shop];
+  const add = button('Новое блюдо', () => openForm(null), 'main');
+  return tab === LIBRARY ? [add] : [shop, add];
+}
+
+// Saves one stack and shows it. Returns false when the phone refuses to save.
+function setStack(stack, time = tab) {
+  const stacks = { ...own.stacks, [time]: stack };
+  const saved = saveOwn({ ...own, stacks });
+  if (saved) own.stacks = stacks;
+  show();
+  if (!saved) $('status').textContent = 'Не получилось сохранить на этом телефоне.';
+  return saved;
+}
+
+function go(place, key = null) {
+  tab = place;
+  opened = key;
+  show();
+  scrollTo(0, 0);
+}
+
+// A row with a small picture and a name. Tapping it opens the idea.
+function row(key) {
+  const line = document.createElement('div');
+  const open = button('', () => go(tab, key), 'open');
+  const meals = mealsOf(ideaOf(key), allMeals());
+  const dishes = dishesOf(meals);
+  const thumb = document.createElement('span');
+  thumb.className = 'thumb';
+  if (dishes.length) thumb.innerHTML = `<svg viewBox="0 0 300 300" aria-hidden="true">${table(dishes)}</svg>`;
+  else usePicture(mealKey(meals[0]), picture => {
+    const image = new Image();
+    image.alt = '';
+    image.className = 'thumb';
+    image.src = picture;
+    thumb.replaceWith(image);
+  });
+  line.className = 'row';
+  open.append(thumb, title(meals));
+  line.append(open);
+  return line;
+}
+
+function libraryRows() {
+  return allIdeas().map(idea => row(ideaKey(idea)));
+}
+
+function shoppingRows() {
+  const list = shoppingList(own.stacks, allIdeas(), allMeals());
+  if (!list.length) return ['Стопки пусты, покупать нечего.'];
+  return list.map(item => {
+    const line = document.createElement('label');
+    const tick = document.createElement('input');
+    const text = document.createElement('span');
+    const why = document.createElement('small');
+    line.className = 'buy';
+    tick.type = 'checkbox';
+    tick.checked = own.bought.includes(item.id);
+    tick.onchange = () => {
+      own.bought = own.bought.filter(id => id !== item.id);
+      if (tick.checked) own.bought.push(item.id);
+      saveOwn(own);
+    };
+    why.textContent = item.meals.join(', ');
+    text.append(item.name, why);
+    line.append(tick, text);
+    return line;
+  });
+}
+
+function stackRows(stack) {
+  if (stack.length < 2) return [];
+  const label = document.createElement('h2');
+  label.textContent = 'Вся стопка';
+  return [label, ...stack.map((key, at) => {
+    const line = row(key);
+    const grip = button('≡', null, 'grip');
+    const out = button('×', () => setStack(drop(stack, at)), 'out');
+    grip.setAttribute('aria-label', `Передвинуть: ${nameOf(key)}`);
+    out.setAttribute('aria-label', `Убрать из стопки: ${nameOf(key)}`);
+    grip.onpointerdown = event => drag(event, line, stack, at);
+    grip.onkeydown = event => {
+      const to = at + ({ ArrowUp: -1, ArrowDown: 1 }[event.key] || 0);
+      if (to === at || to < 0 || to >= stack.length) return;
+      event.preventDefault();
+      setStack(move(stack, at, to));
+      document.querySelectorAll('.grip')[to].focus();
+    };
+    line.prepend(grip);
+    line.append(out);
+    return line;
+  })];
+}
+
+// Drags a row to any place. The other rows make room, and the stack changes on release.
+function drag(event, line, stack, from) {
+  const grip = event.currentTarget;
+  const rows = [...document.querySelectorAll('.row')];
+  const step = rows[1].offsetTop - rows[0].offsetTop;
+  const startY = event.pageY;
+  let to = from;
+  holding = true;
+  line.classList.add('held');
+  grip.setPointerCapture(event.pointerId);
+  grip.onpointermove = moved => {
+    const by = moved.pageY - startY;
+    to = Math.max(0, Math.min(stack.length - 1, from + Math.round(by / step)));
+    rows.forEach((other, i) => {
+      const room = i > from && i <= to ? -step : i < from && i >= to ? step : 0;
+      other.style.transform = `translateY(${other === line ? by : room}px)`;
+    });
+  };
+  const end = target => {
+    grip.onpointermove = grip.onpointerup = grip.onpointercancel = null;
+    holding = false;
+    if (target === from) show();
+    else setStack(move(stack, from, target));
+  };
+  grip.onpointerup = () => end(to);
+  grip.onpointercancel = () => end(from);
 }
 
 function draw() {
@@ -291,7 +475,8 @@ function openForm(meal) {
   editing = meal ? meal.id : null;
   $('formTitle').textContent = meal ? 'Изменить блюдо' : 'Новое блюдо';
   $('mealName').value = meal ? meal.name : '';
-  $('mealTime').value = time;
+  $('mealTime').value = tab === LIBRARY ? 'morning' : tab;
+  $('when2').hidden = Boolean(meal);
   $('mealComponents').value = meal ? meal.components.join('\n') : '';
   $('more').hidden = !meal;
   $('problem').hidden = true;
@@ -303,14 +488,14 @@ function complain(text) {
   $('problem').hidden = false;
 }
 
-// Puts changed lists in place, or keeps the old ones when the phone refuses to save.
-function keep(meals, ideas) {
-  if (!saveOwn({ ...own, meals, ideas })) {
+// Saves changed meals, or keeps the old ones when the phone refuses.
+function keep(meals, ideas, stacks) {
+  const changed = { ...own, meals, ideas, stacks };
+  if (!saveOwn(changed)) {
     complain('Не получилось сохранить на этом телефоне.');
     return false;
   }
-  own.meals = meals;
-  own.ideas = ideas;
+  Object.assign(own, changed);
   $('editor').close();
   return true;
 }
@@ -320,11 +505,15 @@ $('form').onsubmit = event => {
   const id = editing || 'own-' + Date.now();
   const added = newMeal(id, $('mealName').value, $('mealTime').value, $('mealComponents').value);
   if (!added) return complain('Напиши название и хотя бы один продукт.');
-  const put = (list, isOld, item) => list.some(isOld) ? list.map(old => isOld(old) ? item : old) : [...list, item];
-  if (!keep(put(own.meals, meal => meal.id === id, added.meal), put(own.ideas, idea => idea.meals[0] === id, added.idea))) return;
-  time = added.idea.time;
-  index = ideasFor(time, allIdeas()).findIndex(idea => idea.meals[0] === id);
-  show();
+  if (editing) {
+    if (!keep(own.meals.map(meal => meal.id === id ? added.meal : meal), own.ideas, own.stacks)) return;
+    show();
+  } else {
+    const time = added.idea.time;
+    const stacks = { ...own.stacks, [time]: [...own.stacks[time], ideaKey(added.idea)] };
+    if (!keep([...own.meals, added.meal], [...own.ideas, added.idea], stacks)) return;
+    go(tab, ideaKey(added.idea));
+  }
   draw();
 };
 
@@ -400,11 +589,12 @@ $('remove').onclick = () => {
     $('remove').textContent = 'Точно удалить?';
     return;
   }
-  if (!keep(own.meals.filter(meal => meal.id !== editing), own.ideas.filter(idea => idea.meals[0] !== editing))) return;
+  const ideas = own.ideas.filter(idea => !idea.meals.includes(editing));
+  const stacks = keepKnown(own.stacks, [...IDEAS, ...ideas].map(ideaKey));
+  if (!keep(own.meals.filter(meal => meal.id !== editing), ideas, stacks)) return;
   delete own.recipes[editing];
   saveOwn(own);
-  index = 0;
-  show();
+  go(tab);
 };
 
 $('redraw').onclick = async () => {
@@ -418,18 +608,14 @@ $('redraw').onclick = async () => {
 
 $('editor').onclose = () => { sure = false; $('remove').textContent = 'Удалить'; };
 $('cancel').onclick = () => $('editor').close();
-$('add').onclick = () => openForm(null);
-$('change').onclick = () => openForm(mealsOf(ideasFor(time, allIdeas())[index], allMeals())[0]);
+$('back').onclick = () => go(tab);
 $('mealTime').append(...TIMES.map(t => new Option(t.name, t.id)));
 
-for (const t of TIMES) {
-  const button = document.createElement('button');
-  button.textContent = t.name;
-  button.dataset.time = t.id;
-  button.onclick = () => { time = t.id; index = 0; show(); };
-  $('times').append(button);
+for (const [id, name] of [...TIMES.map(time => [time.id, time.name]), [LIBRARY, 'Библиотека']]) {
+  const choice = button(name, () => go(id));
+  choice.dataset.tab = id;
+  $('times').append(choice);
 }
-$('another').onclick = () => { index = (index + 1) % ideasFor(time, allIdeas()).length; show(); };
 show();
 if (own.meals.length) draw();
 }
